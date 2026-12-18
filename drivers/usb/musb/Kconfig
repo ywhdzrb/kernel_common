@@ -61,6 +61,33 @@ endchoice
 
 comment "Platform Glue Layer"
 
+config USB_MUSB_SPRD
+	bool 'SPRD platforms'
+	depends on ARCH_SPRD || COMPILE_TEST
+	help
+	  Enable this to support the SPRD MUSB that is part of gadget.
+
+config USB_SPRD_DMA
+	bool 'SPRD DMA support'
+	depends on USB_MUSB_SPRD
+	help
+	  Enable SPRD MUSB DMA support.
+
+config USB_SPRD_DMA_V3
+	bool 'DMA VERSION V3'
+	depends on USB_SPRD_DMA
+	help
+	  Enable this to support the SPRD USB DMA mode V3 version. Because of
+	  USB DMA hardware upgrading, software needs this option for
+	  compatibility with the old DMA version.
+
+config USB_SPRD_OFFLOAD
+	bool 'USB OFFLOAD MODE'
+	depends on USB_SPRD_DMA
+	help
+	  Enable this to support the SPRD USB OFFLOAD that hardware transport
+	  data using IIS interface automatically within host audio mode.
+
 config USB_MUSB_SUNXI
 	tristate "Allwinner (sunxi)"
 	depends on ARCH_SUNXI

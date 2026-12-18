@@ -1,0 +1,11 @@
+obj-$(CONFIG_SPRD_SIPC) += modem/sipc/
+obj-$(CONFIG_SPRD_CPROC) += modem/cproc/
+obj-$(CONFIG_SPRD_IQ) += modem/iq/
+obj-$(CONFIG_SPRD_HW_DEVICE_DVFS_CP) += modem/dvfs/
+obj-$(CONFIG_SPRD_IOMMU) += iommu/
+obj-$(CONFIG_SPRD_MM_PW_DOMAIN_R6P0) += domain/
+obj-$(CONFIG_SPRD_DMC_DRV) += pub/
+obj-$(CONFIG_SPRD_PMIC_SYSCON) += sprd_pmic_syscon.o
+obj-$(CONFIG_SPRD_7SRESET)	+= sprd_7sreset.o
+obj-$(CONFIG_SPRD_AUTOTEST) += autotest/
+obj-$(CONFIG_SPRD_SYSDUMP) += debug/sysdump/

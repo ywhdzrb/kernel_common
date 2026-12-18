@@ -47,7 +47,7 @@
  * or pm_qos_object list and pm_qos_objects need to happen with pm_qos_lock
  * held, taken with _irqsave.  One lock to rule them all
  */
-static DEFINE_SPINLOCK(pm_qos_lock);
+DEFINE_SPINLOCK(pm_qos_lock);
 
 /**
  * pm_qos_read_value - Return the current effective constraint value.
@@ -69,6 +69,15 @@ static int pm_qos_get_value(struct pm_qos_constraints *c)
 
 	case PM_QOS_MAX:
 		return plist_last(&c->list)->prio;
+
+	case PM_QOS_SUM: {
+		struct plist_node *node;
+		s32 sum = 0;
+
+		plist_for_each(node, &c->list)
+			sum += node->prio;
+		return sum;
+	}
 
 	default:
 		WARN(1, "Unknown PM QoS type in %s\n", __func__);

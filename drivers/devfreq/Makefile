@@ -17,3 +17,8 @@ obj-$(CONFIG_ARM_TEGRA20_DEVFREQ)	+= tegra20-devfreq.o
 
 # DEVFREQ Event Drivers
 obj-$(CONFIG_PM_DEVFREQ_EVENT)		+= event/
+obj-$(CONFIG_SPRD_TOP_DVFS_DEVFREQ) += sprd-top-dvfs.o
+obj-$(CONFIG_SPRD_APSYS_DVFS_DEVFREQ)	+= apsys/
+
+# SPRD DFS
+obj-$(CONFIG_ARCH_SPRD)			+= sprd/

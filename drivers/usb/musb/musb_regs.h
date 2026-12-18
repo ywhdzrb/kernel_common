@@ -259,6 +259,9 @@
 #define MUSB_RXINTERVAL		0x0D
 #define MUSB_FIFOSIZE		0x0F
 #define MUSB_CONFIGDATA		MUSB_FIFOSIZE	/* Re-used for EP0 */
+#define MUSB_OTG_EXT_CSR	0x34b
+#define MUSB_OTG_FIFO_CHECK	0x349
+#define MUSB_OTG_RXPKTCNT(n)	(0x300 + 0x4 * n)
 
 #include "tusb6010.h"		/* Needed "only" for TUSB_EP0_CONF */
 
@@ -272,6 +275,9 @@
 #define MUSB_RXFUNCADDR		0x04
 #define MUSB_RXHUBADDR		0x06
 #define MUSB_RXHUBPORT		0x07
+#define MUSB_HOST_FORCE_EN	0x01
+#define MUSB_CLEAR_TXBUFF	0x10
+#define MUSB_CLEAR_RXBUFF	0x20
 
 static inline u8 musb_read_configdata(void __iomem *mbase)
 {

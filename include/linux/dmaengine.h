@@ -435,14 +435,24 @@ enum dma_slave_buswidth {
  * If not: if it is fixed so that it be sent in static from the platform
  * data, then prefer to do that.
  */
+/* 展讯 DMA 数据反转格式（4.14 厂商扩展，音频/DSP 通路依赖） */
+enum dma_transfer_data_format {
+	DMA_DATA_REVERSE_NONE,
+	DMA_DATA_REVERSE_1_BYTE = BIT(0),
+	DMA_DATA_REVERSE_2_BYTES = BIT(1),
+	DMA_DATA_REVERSE_4_BYTES = BIT(2),
+};
+
 struct dma_slave_config {
 	enum dma_transfer_direction direction;
 	phys_addr_t src_addr;
 	phys_addr_t dst_addr;
 	enum dma_slave_buswidth src_addr_width;
 	enum dma_slave_buswidth dst_addr_width;
+	enum dma_slave_buswidth step;
 	u32 src_maxburst;
 	u32 dst_maxburst;
+	u32 data_format;
 	u32 src_port_window_size;
 	u32 dst_port_window_size;
 	bool device_fc;

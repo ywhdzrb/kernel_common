@@ -20,6 +20,7 @@
 #include "musb_core.h"
 #include "musb_host.h"
 #include "musb_trace.h"
+#include "sprd_musbhsdma.h"
 
 /* MUSB HOST status 22-mar-2006
  *
@@ -293,8 +294,8 @@ __acquires(musb->lock)
  *
  * Context: caller owns controller lock, IRQs are blocked
  */
-static void musb_advance_schedule(struct musb *musb, struct urb *urb,
-				  struct musb_hw_ep *hw_ep, int is_in)
+void musb_advance_schedule(struct musb *musb, struct urb *urb,
+			   struct musb_hw_ep *hw_ep, int is_in)
 {
 	struct musb_qh		*qh = musb_ep_get_qh(hw_ep, is_in);
 	struct musb_hw_ep	*ep = qh->hw_ep;
@@ -307,6 +308,9 @@ static void musb_advance_schedule(struct musb *musb, struct urb *urb,
 	/* save toggle eagerly, for paranoia */
 	switch (qh->type) {
 	case USB_ENDPOINT_XFER_BULK:
+		if (musb_dma_sprd(musb))
+			break;
+		fallthrough;
 	case USB_ENDPOINT_XFER_INT:
 		toggle = musb->io.get_toggle(qh, !is_in);
 		usb_settoggle(urb->dev, qh->epnum, !is_in, toggle ? 1 : 0);
@@ -627,17 +631,129 @@ static void musb_tx_dma_set_mode_cppi_tusb(struct dma_controller *dma,
 	*mode = (urb->transfer_flags & URB_ZERO_PACKET) ? 1 : 0;
 }
 
-static bool musb_tx_dma_program(struct dma_controller *dma,
+#ifdef CONFIG_USB_SPRD_DMA
+static int musb_tx_dma_set_mode_musb_tusb(struct dma_controller *dma,
+					  struct musb_hw_ep *hw_ep,
+					  struct musb_qh *qh,
+					  struct urb *urb,
+					  u32 offset,
+					  u32 *length,
+					  u8 *mode)
+{
+	struct dma_channel *channel = hw_ep->tx_channel;
+
+	if (!musb_dma_sprd(hw_ep->musb))
+		return -ENODEV;
+
+	channel->actual_len = 0;
+
+	/*
+	 * TX uses "RNDIS" mode automatically but needs help
+	 * to identify the zero-length-final-packet case.
+	 */
+	*mode = (urb->transfer_flags & URB_ZERO_PACKET) ? 1 : 0;
+
+	return 0;
+}
+
+void musb_rx_dma_sprd(struct dma_channel *dma_channel,
+		      struct musb *musb, u8 epnum,
+		      struct musb_qh *qh,
+		      struct urb *urb,
+		      u32 offset, size_t len)
+{
+	struct dma_controller	*dma_controller;
+	u8	dma_ok;
+	u16	csr;
+	u16	packet_sz = qh->maxpacket;
+	struct musb_hw_ep	*hw_ep = musb->endpoints + epnum;
+
+	dma_channel->actual_len = 0L;
+	qh->segsize = len;
+	dma_controller = musb->dma_controller;
+
+	/* target addr and (for multipoint) hub addr/port */
+	if (musb->is_multipoint) {
+		musb_write_rxfunaddr(musb, epnum, qh->addr_reg);
+		musb_write_rxhubaddr(musb, epnum, qh->h_addr_reg);
+		musb_write_rxhubport(musb, epnum, qh->h_port_reg);
+	} else
+		musb_writeb(musb->mregs, MUSB_FADDR, qh->addr_reg);
+
+	/* protocol/endpoint, interval/NAKlimit, i/o size */
+	musb_writeb(hw_ep->regs, MUSB_RXTYPE, qh->type_reg);
+	musb_writeb(hw_ep->regs, MUSB_RXINTERVAL, qh->intv_reg);
+
+	/* NOTE: bulk combining rewrites high bits of maxpacket */
+	musb_writew(hw_ep->regs, MUSB_RXMAXP,
+		qh->maxpacket | ((qh->hb_mult - 1) << 11));
+
+	if (qh->type == USB_ENDPOINT_XFER_INT) {
+		csr = musb_readw(hw_ep->regs, MUSB_RXCSR);
+		csr |= MUSB_RXCSR_DISNYET;
+		musb_writew(hw_ep->regs, MUSB_RXCSR, csr);
+	}
+
+	csr = musb_readw(hw_ep->regs, MUSB_RXCSR);
+
+	/*start dma*/
+	dma_ok = dma_controller->channel_program(dma_channel,
+				packet_sz, !(urb->transfer_flags &
+						 URB_SHORT_NOT_OK),
+				urb->transfer_dma + offset,
+				qh->segsize);
+	if (!dma_ok) {
+		dma_controller->channel_release(dma_channel);
+		hw_ep->rx_channel = dma_channel = NULL;
+	} else {
+		if ((!(csr & MUSB_RXCSR_RXPKTRDY)) &&
+			(!(csr & MUSB_RXCSR_H_AUTOREQ))) {
+			csr |= MUSB_RXCSR_DMAMODE | MUSB_RXCSR_DMAENAB |
+				MUSB_RXCSR_AUTOCLEAR | MUSB_RXCSR_H_AUTOREQ |
+				MUSB_RXCSR_H_REQPKT;
+			musb_writew(hw_ep->regs, MUSB_RXCSR, csr);
+			dev_dbg(musb->controller, "RXCSR%d := %04x\n",
+				epnum, csr);
+		}
+	}
+}
+#else
+static int musb_tx_dma_set_mode_musb_tusb(struct dma_controller *dma,
+					  struct musb_hw_ep *hw_ep,
+					  struct musb_qh *qh,
+					  struct urb *urb,
+					  u32 offset,
+					  u32 *length,
+					  u8 *mode)
+{
+	return 0;
+}
+
+void musb_rx_dma_sprd(struct dma_channel *dma_channel,
+		      struct musb *musb, u8 epnum,
+		      struct musb_qh *qh,
+		      struct urb *urb,
+		      u32 offset, size_t len)
+{
+}
+#endif
+
+bool musb_tx_dma_program(struct dma_controller *dma,
 		struct musb_hw_ep *hw_ep, struct musb_qh *qh,
 		struct urb *urb, u32 offset, u32 length)
 {
 	struct dma_channel	*channel = hw_ep->tx_channel;
 	u16			pkt_size = qh->maxpacket;
 	u8			mode;
+	void __iomem		*epio = hw_ep->regs;
+	u16			csr;
 
 	if (musb_dma_inventra(hw_ep->musb) || musb_dma_ux500(hw_ep->musb))
 		musb_tx_dma_set_mode_mentor(dma, hw_ep, qh, urb, offset,
 					    &length, &mode);
+	else if (musb_dma_sprd(hw_ep->musb))
+		musb_tx_dma_set_mode_musb_tusb(dma, hw_ep, qh, urb,
+						offset, &length, &mode);
 	else if (is_cppi_enabled(hw_ep->musb) || tusb_dma_omap(hw_ep->musb))
 		musb_tx_dma_set_mode_cppi_tusb(dma, hw_ep, qh, urb, offset,
 					       &length, &mode);
@@ -651,12 +767,9 @@ static bool musb_tx_dma_program(struct dma_controller *dma,
 	 * DMA transfer
 	 */
 	wmb();
-
+	csr = musb_readw(epio, MUSB_TXCSR);
 	if (!dma->channel_program(channel, pkt_size, mode,
 			urb->transfer_dma + offset, length)) {
-		void __iomem *epio = hw_ep->regs;
-		u16 csr;
-
 		dma->channel_release(channel);
 		hw_ep->tx_channel = NULL;
 
@@ -664,6 +777,18 @@ static bool musb_tx_dma_program(struct dma_controller *dma,
 		csr &= ~(MUSB_TXCSR_AUTOSET | MUSB_TXCSR_DMAENAB);
 		musb_writew(epio, MUSB_TXCSR, csr | MUSB_TXCSR_H_WZC_BITS);
 		return false;
+	}
+	if ((musb_dma_sprd(hw_ep->musb)) && channel) {
+		if ((csr & MUSB_TXCSR_TXPKTRDY) == 0 &&
+			((csr & MUSB_TXCSR_AUTOSET) == 0)) {
+			csr |= MUSB_TXCSR_MODE | MUSB_TXCSR_AUTOSET |
+				MUSB_TXCSR_DMAENAB | MUSB_TXCSR_DMAMODE;
+			musb_writew(epio, MUSB_TXCSR, csr);
+		} else if ((csr & MUSB_TXCSR_DMAENAB) == 0) {
+			csr |= MUSB_TXCSR_MODE | MUSB_TXCSR_AUTOSET |
+				MUSB_TXCSR_DMAENAB | MUSB_TXCSR_DMAMODE;
+			musb_writew(epio, MUSB_TXCSR, csr);
+		}
 	}
 	return true;
 }
@@ -742,32 +867,35 @@ static void musb_ep_program(struct musb *musb, u8 epnum,
 			 * packets in double buffering
 			 * case
 			 */
-			if (!hw_ep->tx_double_buffered)
-				musb_h_tx_flush_fifo(hw_ep);
+			if (!musb_dma_sprd(musb)) {
+				if (!hw_ep->tx_double_buffered)
+					musb_h_tx_flush_fifo(hw_ep);
 
-			/*
-			 * We must not clear the DMAMODE bit before or in
-			 * the same cycle with the DMAENAB bit, so we clear
-			 * the latter first...
-			 */
-			csr &= ~(MUSB_TXCSR_H_NAKTIMEOUT
-					| MUSB_TXCSR_AUTOSET
-					| MUSB_TXCSR_DMAENAB
-					| MUSB_TXCSR_FRCDATATOG
-					| MUSB_TXCSR_H_RXSTALL
-					| MUSB_TXCSR_H_ERROR
-					| MUSB_TXCSR_TXPKTRDY
-					);
-			csr |= MUSB_TXCSR_MODE;
+				/*
+				 * We must not clear the DMAMODE bit before or in
+				 * the same cycle with the DMAENAB bit, so we clear
+				 * the latter first...
+				 */
+				csr &= ~(MUSB_TXCSR_H_NAKTIMEOUT
+						| MUSB_TXCSR_AUTOSET
+						| MUSB_TXCSR_DMAENAB
+						| MUSB_TXCSR_FRCDATATOG
+						| MUSB_TXCSR_H_RXSTALL
+						| MUSB_TXCSR_H_ERROR
+						| MUSB_TXCSR_TXPKTRDY
+						);
+				csr |= MUSB_TXCSR_MODE;
 
-			if (!hw_ep->tx_double_buffered)
-				csr |= musb->io.set_toggle(qh, is_out, urb);
+				if (!hw_ep->tx_double_buffered)
+					csr |= musb->io.set_toggle(qh,
+								   is_out, urb);
 
-			musb_writew(epio, MUSB_TXCSR, csr);
-			/* REVISIT may need to clear FLUSHFIFO ... */
-			csr &= ~MUSB_TXCSR_DMAMODE;
-			musb_writew(epio, MUSB_TXCSR, csr);
-			csr = musb_readw(epio, MUSB_TXCSR);
+				musb_writew(epio, MUSB_TXCSR, csr);
+				/* REVISIT may need to clear FLUSHFIFO ... */
+				csr &= ~MUSB_TXCSR_DMAMODE;
+				musb_writew(epio, MUSB_TXCSR, csr);
+				csr = musb_readw(epio, MUSB_TXCSR);
+			}
 		} else {
 			/* endpoint 0: just flush */
 			musb_h_ep0_flush_fifo(hw_ep);
@@ -844,6 +972,12 @@ finish:
 	/* IN/receive */
 	} else {
 		u16 csr = 0;
+
+		if ((musb_dma_sprd(musb)) && dma_channel) {
+			musb_rx_dma_sprd(dma_channel, musb, epnum, qh,
+					 urb, offset, len);
+			return;
+		}
 
 		if (hw_ep->rx_reinit) {
 			musb_rx_reinit(musb, qh, epnum);
@@ -2116,6 +2250,266 @@ success:
 	return 0;
 }
 
+#if defined(CONFIG_USB_SPRD_OFFLOAD)
+static void musb_offload_enable(struct musb *musb, u8 bchannel)
+{
+	u32 val;
+	void __iomem *mbase = musb->mregs;
+
+	val  = musb_readl(mbase, MUSB_AUDIO_IIS_DMA_CHN);
+	val |= (1 << bchannel);
+	musb_writel(mbase, MUSB_AUDIO_IIS_DMA_CHN, val);
+
+	val  = musb_readl(mbase, MUSB_DMA_CHN_CFG(bchannel));
+	val  |= CHN_EN;
+	musb_writel(mbase, MUSB_DMA_CHN_CFG(bchannel), val);
+}
+
+static bool musb_offload_detect(struct musb *musb,
+	struct usb_endpoint_descriptor *epd)
+{
+	u32 val;
+	void __iomem *mbase = musb->mregs;
+	u8 bchannel, epnum = usb_endpoint_num(epd);
+	int dir = usb_endpoint_dir_out(epd);
+
+	val  = musb_readl(mbase, MUSB_AUDIO_IIS_DMA_CHN);
+	if (dir)
+		bchannel = epnum;
+	else
+		bchannel = epnum + 15;
+
+	if (BIT(bchannel) & val)
+		return true;
+
+	return false;
+}
+
+static void musb_set_offload_mode(struct usb_hcd *hcd, bool is_offload)
+{
+	struct musb *musb = hcd_to_musb(hcd);
+
+	musb->is_offload = is_offload;
+}
+
+static void musb_offload_config(struct usb_hcd *hcd, int ep_num, int mono,
+		int is_pcm_24, int width, int rate, int offload_used)
+{
+	struct musb *musb = hcd_to_musb(hcd);
+	void __iomem *mbase = musb->mregs;
+	int dir;
+	u32 tmp, clkm;
+	u16 intr;
+	u8 bchannel;
+	unsigned long flags;
+
+	if (!is_host_active(musb) || !musb->is_active)
+		return;
+	if (width > IIS_WIDTH_MAX)
+		return;
+
+	if (ep_num & 0x80) {
+		/* in endpoint */
+		dir = 0;
+		bchannel = (u8)(ep_num & 0xf) + 15;
+	} else {
+		/* out endpoint */
+		dir = 1;
+		bchannel = (u8)(ep_num & 0xf);
+	}
+	musb->is_offload = true;
+	musb->offload_used = offload_used;
+	dev_dbg(musb->controller,
+		"ep:0x%x dir:%d mono:%d pcm:%d width:%d rate:%d offload:%d\n",
+		ep_num,	dir, mono, is_pcm_24, width, rate, offload_used);
+
+	if (musb->offload_used == 0)
+		return;
+
+	spin_lock_irqsave(&musb->lock, flags);
+	if (ep_num & 0x80) {
+		intr = musb_readw(mbase, MUSB_INTRRXE);
+		intr &= ~(1 << (ep_num & 0xf));
+		musb_writew(mbase, MUSB_INTRRXE, intr);
+	} else {
+		intr = musb_readw(mbase, MUSB_INTRTXE);
+		intr &= ~(1 << (ep_num & 0xf));
+		musb_writew(mbase, MUSB_INTRTXE, intr);
+	}
+
+	/* usb audio iis control*/
+	tmp = musb_readl(mbase, MUSB_AUDIO_IIS_CTL0);
+	tmp |= (BIT_RTX_MD(0x3) | BIT_NG_RX);
+	musb_writel(mbase, MUSB_AUDIO_IIS_CTL0, tmp);
+
+	if (width == IIS_WIDTH_16BIT)
+		clkm = 4  * 16 * rate;
+	else
+		clkm = 4  * 24 * rate;
+	musb_writel(mbase, MUSB_AUDIO_IIS_CLKM, clkm);
+	musb_writel(mbase, MUSB_AUDIO_IIS_CLKN, MUSB_IIS_CLKN);
+
+	tmp = musb_readl(mbase, MUSB_AUDIO_IIS_DMA_INS);
+	/* iis dma fifo width */
+	if (is_pcm_24 == 1) {
+		if (dir) {
+			tmp &= ~BIT_TX_FIFO_DEPTH(0x3);
+			tmp |= BIT_TX_FIFO_DEPTH(0x1);
+		} else {
+			tmp &= ~BIT_RX_FIFO_DEPTH(0x3);
+			tmp |= BIT_RX_FIFO_DEPTH(0x1);
+		}
+	} else {
+		if (dir)
+			tmp &= ~BIT_TX_FIFO_DEPTH(0x3);
+		else
+			tmp &= ~BIT_RX_FIFO_DEPTH(0x3);
+	}
+	/* mono or stereo  */
+	if (dir) {
+		if (mono == 1)
+			tmp &= ~BIT_TX_ST_MO;
+		else
+			tmp |= BIT_TX_ST_MO;
+	} else {
+		if (mono == 1)
+			tmp &= ~BIT_RX_ST_MO;
+		else
+			tmp |= BIT_RX_ST_MO;
+	}
+	tmp |= (BIT_TX_SAMPLE_RATE(rate) |
+		BIT_RX_SAMPLE_RATE(rate));
+	musb_writel(mbase, MUSB_AUDIO_IIS_DMA_INS, tmp);
+
+	tmp = musb_readl(mbase, MUSB_AUDIO_IIS_EN);
+	if (width == IIS_WIDTH_16BIT)
+		tmp &= ~BIT_IIS_SAMPLE_DEPTH;
+	else
+		tmp |= BIT_IIS_SAMPLE_DEPTH;
+	tmp |= (BIT_UNALIGN_OUT_EN |
+			BIT_UNALIGN_IN_EN |
+			BIT_IIS_START |
+			BIT_IIS_TO_TXF_EN |
+			BIT_IIS_FROM_RXF_EN);
+	tmp &= ~(BIT_RX_FULL_INT_EN | BIT_TX_EMPTY_INT_EN);
+	musb_writel(mbase, MUSB_AUDIO_IIS_EN, tmp);
+
+	musb_offload_enable(musb, bchannel);
+	spin_unlock_irqrestore(&musb->lock, flags);
+}
+
+static void musb_offload_enqueue(struct musb *musb, struct urb *urb)
+{
+	struct usb_host_endpoint	*hep = urb->ep;
+	struct usb_endpoint_descriptor	*epd = &hep->desc;
+	u8 ep_num = usb_endpoint_num(epd);
+	struct musb_hw_ep	*hw_ep = musb->endpoints + ep_num;
+	void __iomem		*epio = hw_ep->regs;
+	struct musb_qh qh;
+	unsigned long	flags;
+	u16	val;
+	unsigned	int type_reg, interval;
+	int dir;
+
+	qh.maxpacket = usb_endpoint_maxp(epd);
+	qh.type = usb_endpoint_type(epd);
+	qh.epnum = ep_num;
+	qh.addr_reg = (u8) usb_pipedevice(urb->pipe);
+	dir = usb_endpoint_dir_out(epd);
+
+	/* precompute rxtype/txtype/type0 register */
+	type_reg = (qh.type << 4) | qh.epnum;
+	switch (urb->dev->speed) {
+	case USB_SPEED_LOW:
+		type_reg |= 0xc0;
+		break;
+	case USB_SPEED_FULL:
+		type_reg |= 0x80;
+		break;
+	default:
+		type_reg |= 0x40;
+	}
+	qh.type_reg = type_reg;
+
+	/* Precompute RXINTERVAL/TXINTERVAL register */
+	switch (qh.type) {
+	case USB_ENDPOINT_XFER_INT:
+		/*
+		 * Full/low speeds use the  linear encoding,
+		 * high speed uses the logarithmic encoding.
+		 */
+		if (urb->dev->speed <= USB_SPEED_FULL) {
+			interval = max_t(u8, epd->bInterval, 1);
+			if (urb->dev->speed == USB_SPEED_LOW &&
+			    qh.epnum && qh.maxpacket % 4)
+				qh.maxpacket = (qh.maxpacket + 3) / 4 * 4;
+			break;
+		}
+		/* FALLTHROUGH */
+	case USB_ENDPOINT_XFER_ISOC:
+		/* ISO always uses logarithmic encoding */
+		interval = min_t(u8, epd->bInterval, 16);
+		break;
+	default:
+		interval = 0;
+	}
+	qh.intv_reg = interval;
+
+	dev_dbg(musb->controller,
+		"ep:%d dir:%d max:%d type:%d addr:%d type:0x%x intv:%d\n",
+		qh.epnum, dir, qh.maxpacket, qh.type, qh.addr_reg,
+		qh.type_reg, qh.intv_reg);
+
+	musb_writeb(musb->mregs, MUSB_FADDR, qh.addr_reg);
+	musb_writeb(epio, MUSB_TXINTERVAL, qh.intv_reg);
+	if (dir) {
+		/* out */
+		musb_writew(epio, MUSB_TXMAXP, qh.maxpacket);
+		musb_writeb(epio, MUSB_TXTYPE, qh.type_reg);
+
+		val = musb_readw(epio, MUSB_TXCSR);
+		val |= (MUSB_TXCSR_CLRDATATOG |
+				MUSB_TXCSR_DMAMODE |
+				MUSB_TXCSR_DMAENAB |
+				MUSB_TXCSR_MODE |
+				MUSB_TXCSR_AUTOSET);
+		musb_writew(epio, MUSB_TXCSR, val);
+	} else {
+		/* in */
+		musb_writew(epio, MUSB_RXMAXP, qh.maxpacket);
+		musb_writeb(epio, MUSB_RXTYPE, qh.type_reg);
+
+		val = musb_readw(epio, MUSB_RXCSR);
+		val |= (MUSB_RXCSR_CLRDATATOG |
+				MUSB_RXCSR_DMAMODE |
+				MUSB_RXCSR_DMAENAB |
+				MUSB_RXCSR_AUTOCLEAR);
+		musb_writew(epio, MUSB_RXCSR, val);
+	}
+
+	/* urb status should be error to stop sound call usb_submit_urb again */
+	spin_lock_irqsave(&musb->lock, flags);
+	musb_giveback(musb, urb, -ESHUTDOWN);
+	spin_unlock_irqrestore(&musb->lock, flags);
+}
+#else
+static bool musb_offload_detect(struct musb *musb,
+	struct usb_endpoint_descriptor *epd)
+{
+	return false;
+}
+
+static void musb_offload_config(struct usb_hcd *hcd, int ep_num, int mono,
+		int is_pcm_24, int width, int rate, int offload_used)
+{}
+
+static void musb_offload_enqueue(struct musb *musb, struct urb *urb)
+{}
+
+static void musb_set_offload_mode(struct usb_hcd *hcd, bool is_offload)
+{}
+#endif
+
 static int musb_urb_enqueue(
 	struct usb_hcd			*hcd,
 	struct urb			*urb,
@@ -2142,6 +2536,14 @@ static int musb_urb_enqueue(
 	if (qh)
 		urb->hcpriv = qh;
 	spin_unlock_irqrestore(&musb->lock, flags);
+
+	if (musb->is_offload &&
+	    musb_offload_detect(musb, epd)) {
+		dev_dbg(musb->controller,
+			"Don't need to transfer urb\n");
+		musb_offload_enqueue(musb, urb);
+		return 0;
+	}
 
 	/* DMA mapping was already done, if needed, and this urb is on
 	 * hep->urb_list now ... so we're done, unless hep wasn't yet
@@ -2680,9 +3082,12 @@ static const struct hc_driver musb_hc_driver = {
 
 	.get_frame_number	= musb_h_get_frame_number,
 
+	.offload_config		= musb_offload_config,
+
 	.urb_enqueue		= musb_urb_enqueue,
 	.urb_dequeue		= musb_urb_dequeue,
 	.endpoint_disable	= musb_h_disable,
+	.set_offload_mode	= musb_set_offload_mode,
 
 #ifndef CONFIG_MUSB_PIO_ONLY
 	.map_urb_for_dma	= musb_map_urb_for_dma,

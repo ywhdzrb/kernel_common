@@ -22,6 +22,7 @@ struct media_device;
 struct media_intf_devnode;
 
 #define MAX_CARD_INTERFACES	16
+#define SPRD_AUD_PCM_STREAM_MAX	2
 
 struct snd_usb_audio {
 	int index;
@@ -66,6 +67,9 @@ struct snd_usb_audio {
 	struct mutex dev_lock;  /* to protect any race with disconnect */
 	int card_num;	/* cache pcm card number to use upon disconnect */
 	void (*disconnect_cb)(struct snd_usb_audio *chip);
+
+	int usb_aud_ofld_en[SPRD_AUD_PCM_STREAM_MAX];
+	int usb_aud_should_suspend;
 
 	ANDROID_KABI_RESERVE(1);
 	ANDROID_KABI_RESERVE(2);

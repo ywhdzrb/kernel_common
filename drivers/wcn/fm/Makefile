@@ -1,0 +1,2 @@
+# drivers/wcn/fm/Makefile
+obj-$(CONFIG_WCN_FM) += driver/fm_sdio/

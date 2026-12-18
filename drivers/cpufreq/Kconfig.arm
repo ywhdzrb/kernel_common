@@ -340,3 +340,17 @@ config ARM_PXA2xx_CPUFREQ
 	  This add the CPUFreq driver support for Intel PXA2xx SOCs.
 
 	  If in doubt, say N.
+
+config ARM_SPRD_HW_CPUFREQ
+	tristate "Hardware cpufreq driver"
+	depends on ARCH_SPRD && CPU_FREQ
+	select PM_OPP
+	help
+	  Spreadtrum hardware cpufreq driver.
+
+config ARM_SPRD_HW_CPUFREQ_NORMAL
+	tristate "Sprd apcpu hardware dvfs driver for sharkl5 family SOCs"
+	depends on ARM_SPRD_HW_CPUFREQ
+	help
+	  Spreadtrum sharkl5 family hardware dvfs driver.
+

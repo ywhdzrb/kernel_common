@@ -21,4 +21,11 @@ config SPRD_SC9863A_CLK
 	help
 	  Support for the global clock controller on sc9863a devices.
 	  Say Y if you want to use peripheral devices on sc9863a SoC.
+config SPRD_SHARKL5_CLK
+	tristate "Support for the Spreadtrum SharkL5 clocks"
+	depends on (ARM64 && ARCH_SPRD) || COMPILE_TEST
+	default ARM64 && ARCH_SPRD
+	help
+	  Support for the global clock controller on sharkl5 devices.
+	  Say Y if you want to use peripheral devices on sharkl5 SoC.
 endif

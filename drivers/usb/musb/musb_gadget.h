@@ -67,6 +67,8 @@ musb_alloc_request(struct usb_ep *ep, gfp_t gfp_flags);
 extern void musb_free_request(struct usb_ep *ep, struct usb_request *req);
 
 
+#define CHN_MAX_QUEUE_SIZE 8
+
 /*
  * struct musb_ep - peripheral side view of endpoint rx or tx side
  */
@@ -94,6 +96,16 @@ struct musb_ep {
 	u8				busy;
 
 	u8				hb_mult;
+#ifdef CONFIG_USB_SPRD_DMA
+#ifdef CONFIG_USB_SPRD_LINKFIFO
+	struct linklist_node_s		*dma_linklist[CHN_MAX_QUEUE_SIZE];
+	dma_addr_t			list_dma_addr[CHN_MAX_QUEUE_SIZE];
+#else
+	struct linklist_node_s		*dma_linklist;
+	dma_addr_t			list_dma_addr;
+#endif
+	bool				linkfifo;
+#endif
 };
 
 #define to_musb_ep(ep)	container_of((ep), struct musb_ep, end_point)

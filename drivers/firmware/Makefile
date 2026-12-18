@@ -35,3 +35,4 @@ obj-y				+= psci/
 obj-y				+= smccc/
 obj-y				+= tegra/
 obj-y				+= xilinx/
+obj-$(CONFIG_SPRD_SIP_FW)	+= sprd_sip_svc.o

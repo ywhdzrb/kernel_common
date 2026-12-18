@@ -1335,4 +1335,12 @@ config TOUCHSCREEN_ZINITIX
 	  To compile this driver as a module, choose M here: the
 	  module will be called zinitix.
 
+
+config TOUCHSCREEN_HYNITRON_TS
+	bool "hynitron touchscreen driver"
+	depends on I2C && INPUT
+	default y
+	help
+	  Hynitron (CSTxxx) touchscreen driver.
+
 endif

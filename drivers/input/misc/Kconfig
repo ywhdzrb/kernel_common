@@ -870,3 +870,14 @@ config INPUT_STPMIC1_ONKEY
 	  module will be called stpmic1_onkey.
 
 endif
+
+config SENSORS_AS1509
+	tristate "AS1509 3D magnetic switch support (rotating camera position)"
+	depends on I2C
+	help
+	  AS1509 hall sensor for rotating camera position.
+
+config DW_HYN_TP
+	tristate "DW touch customized sysfs nodes"
+	help
+	  /sys/devices/virtual/dw-tp/device/ nodes.

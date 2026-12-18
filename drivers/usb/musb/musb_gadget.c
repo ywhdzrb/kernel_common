@@ -20,6 +20,9 @@
 
 #include "musb_core.h"
 #include "musb_trace.h"
+#ifdef CONFIG_USB_SPRD_DMA
+#include "sprd_musbhsdma.h"
+#endif
 
 
 /* ----------------------------------------------------------------------- */
@@ -1170,12 +1173,32 @@ struct free_record {
  */
 void musb_ep_restart(struct musb *musb, struct musb_request *req)
 {
+#ifdef CONFIG_USB_SPRD_DMA
+	struct dma_controller *c = musb->dma_controller;
+	struct musb_ep *musb_ep;
+	struct dma_channel *channel;
+	struct usb_request *request = &req->request;
+
+	dev_dbg(musb->controller, "musb_ep_restart %s len %u on hw_ep%d\n",
+		req->tx ? "TX/IN" : "RX/OUT",
+		req->request.length, req->epnum);
+
+	musb_ep_select(musb->mregs, req->epnum);
+	musb_ep = req->ep;
+	channel = musb_ep->dma;
+	c->channel_program(channel,
+		musb_ep->packet_sz,
+		req->tx,
+		request->dma + request->actual,
+		request->length - request->actual);
+#else
 	trace_musb_req_start(req);
 	musb_ep_select(musb->mregs, req->epnum);
 	if (req->tx)
 		txstate(musb, req);
 	else
 		rxstate(musb, req);
+#endif
 }
 
 static int musb_ep_restart_resume_work(struct musb *musb, void *data)
@@ -1608,6 +1631,15 @@ static void musb_pullup(struct musb *musb, int is_on)
 	musb_dbg(musb, "gadget D+ pullup %s",
 		is_on ? "on" : "off");
 	musb_writeb(musb->mregs, MUSB_POWER, power);
+
+#ifdef CONFIG_USB_MUSB_SPRD
+	if (!is_on)
+		musb_set_state(musb, OTG_STATE_UNDEFINED);
+	else {
+		musb_writeb(musb->mregs, MUSB_INTRUSBE, 0xf6);
+		musb->shutdowning = 0;
+	}
+#endif
 }
 
 #if 0
@@ -1725,6 +1757,35 @@ init_peripheral_ep(struct musb *musb, struct musb_ep *ep, u8 epnum, int is_in)
 		list_add_tail(&ep->end_point.ep_list, &musb->g.ep_list);
 	}
 
+#ifdef CONFIG_USB_SPRD_DMA
+#ifdef CONFIG_USB_SPRD_LINKFIFO
+	if (epnum) {
+		int i;
+
+		for (i = 0; i < CHN_MAX_QUEUE_SIZE; i++) {
+			ep->dma_linklist[i] = dma_alloc_coherent(musb->controller,
+				sizeof(struct linklist_node_s) * LISTNODE_NUM,
+				&ep->list_dma_addr[i], GFP_KERNEL);
+
+			if (!ep->dma_linklist[i])
+				dev_err(musb->controller,
+					"failed to allocate dma linklist[%d]\n",
+					i);
+		}
+	}
+#else
+	if (epnum) {
+		ep->dma_linklist = dma_alloc_coherent(musb->controller,
+			sizeof(struct linklist_node_s) * LISTNODE_NUM,
+			&ep->list_dma_addr, GFP_KERNEL);
+
+		if (!ep->dma_linklist)
+			dev_err(musb->controller,
+				"failed to allocate dma linklist\n");
+	}
+#endif
+#endif
+
 	if (!epnum || hw_ep->is_shared_fifo) {
 		ep->end_point.caps.dir_in = true;
 		ep->end_point.caps.dir_out = true;
@@ -1813,6 +1874,62 @@ void musb_gadget_cleanup(struct musb *musb)
 	if (musb->port_mode == MUSB_HOST)
 		return;
 
+#ifdef CONFIG_USB_SPRD_DMA
+	{
+		u8 epnum;
+		struct musb_hw_ep *hw_ep;
+
+		for (epnum = 0, hw_ep = musb->endpoints;
+				epnum < musb->nr_endpoints;
+				epnum++, hw_ep++) {
+			if (!epnum)
+				continue;
+#ifdef CONFIG_USB_SPRD_LINKFIFO
+			{
+				int i;
+
+				for (i = 0; i < CHN_MAX_QUEUE_SIZE; i++) {
+					if (hw_ep->ep_in.dma_linklist[i]) {
+						dma_free_coherent(musb->controller,
+							sizeof(struct linklist_node_s) *
+								LISTNODE_NUM,
+							hw_ep->ep_in.dma_linklist[i],
+							hw_ep->ep_in.list_dma_addr[i]);
+						hw_ep->ep_in.dma_linklist[i] = NULL;
+						hw_ep->ep_in.list_dma_addr[i] = 0;
+					}
+					if (hw_ep->ep_out.dma_linklist[i]) {
+						dma_free_coherent(musb->controller,
+							sizeof(struct linklist_node_s) *
+								LISTNODE_NUM,
+							hw_ep->ep_out.dma_linklist[i],
+							hw_ep->ep_out.list_dma_addr[i]);
+						hw_ep->ep_out.dma_linklist[i] = NULL;
+						hw_ep->ep_out.list_dma_addr[i] = 0;
+					}
+				}
+			}
+#else
+			if (hw_ep->ep_in.dma_linklist) {
+				dma_free_coherent(musb->controller,
+					sizeof(struct linklist_node_s) * LISTNODE_NUM,
+					hw_ep->ep_in.dma_linklist,
+					hw_ep->ep_in.list_dma_addr);
+				hw_ep->ep_in.dma_linklist = NULL;
+				hw_ep->ep_in.list_dma_addr = 0;
+			}
+			if (hw_ep->ep_out.dma_linklist) {
+				dma_free_coherent(musb->controller,
+					sizeof(struct linklist_node_s) * LISTNODE_NUM,
+					hw_ep->ep_out.dma_linklist,
+					hw_ep->ep_out.list_dma_addr);
+				hw_ep->ep_out.dma_linklist = NULL;
+				hw_ep->ep_out.list_dma_addr = 0;
+			}
+#endif
+		}
+	}
+#endif
 	cancel_delayed_work_sync(&musb->gadget_work);
 	usb_del_gadget_udc(&musb->g);
 }

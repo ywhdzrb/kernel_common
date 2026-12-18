@@ -307,4 +307,12 @@ source "drivers/firmware/smccc/Kconfig"
 source "drivers/firmware/tegra/Kconfig"
 source "drivers/firmware/xilinx/Kconfig"
 
+config SPRD_SIP_FW
+	bool "SPRD implementation-specific services"
+	depends on HAVE_ARM_SMCCC
+	help
+	  Provides interfaces to SoC implementation-specific services on this
+	  platform, for example secure platform initialization, configuration,
+	  and some power control services.
+
 endmenu

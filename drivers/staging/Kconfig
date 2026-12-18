@@ -119,3 +119,4 @@ source "drivers/staging/wfx/Kconfig"
 source "drivers/staging/hikey9xx/Kconfig"
 
 endif # STAGING
+source "drivers/staging/sprd/Kconfig"

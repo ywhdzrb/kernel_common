@@ -1,0 +1,5 @@
+config SPRD_MM_PW_DOMAIN_R6P0
+	bool "Unisoc MM System Power Domain r6p0"
+	help
+	  MM subsystem power domain driver (sprd,mm-domain), provides
+	  camera/MM power on/off and clock enable for isp2.6.

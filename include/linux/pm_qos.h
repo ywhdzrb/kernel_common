@@ -15,6 +15,41 @@
 #include <linux/plist.h>
 #include <linux/notifier.h>
 #include <linux/device.h>
+#include <linux/workqueue.h>
+
+enum {
+	PM_QOS_RESERVED = 0,
+	PM_QOS_CPU_DMA_LATENCY,
+	PM_QOS_NETWORK_LATENCY,
+	PM_QOS_NETWORK_THROUGHPUT,
+	PM_QOS_MEMORY_BANDWIDTH,
+	PM_QOS_CLUSTER0_FREQ_MAX,
+	PM_QOS_CLUSTER0_FREQ_MIN,
+	PM_QOS_CLUSTER1_FREQ_MAX,
+	PM_QOS_CLUSTER1_FREQ_MIN,
+	PM_QOS_CLUSTER0_CORE_MAX,
+	PM_QOS_CLUSTER0_CORE_MIN,
+	PM_QOS_CLUSTER1_CORE_MAX,
+	PM_QOS_CLUSTER1_CORE_MIN,
+	PM_QOS_NUM_CLASSES,
+};
+
+enum {
+	CPU_CLUSTER0 = 0,
+	CPU_CLUSTER1,
+	CPU_NUM_CLUSTERS,
+};
+
+#ifndef PM_QOS_CPU_DMA_LAT_DEFAULT_VALUE
+#define PM_QOS_CPU_DMA_LAT_DEFAULT_VALUE	(2000 * USEC_PER_SEC)
+#define PM_QOS_NETWORK_LAT_DEFAULT_VALUE	(2000 * USEC_PER_SEC)
+#define PM_QOS_NETWORK_THROUGHPUT_DEFAULT_VALUE	0
+#define PM_QOS_MEMORY_BANDWIDTH_DEFAULT_VALUE	0
+#define PM_QOS_FREQ_MAX_DEFAULT_VALUE	((s32)(~(__u32)0 >> 1))
+#define PM_QOS_FREQ_MIN_DEFAULT_VALUE	0
+#define PM_QOS_CPU_CORE_MAX_DEFAULT_VALUE	(NR_CPUS)
+#define PM_QOS_CPU_CORE_MIN_DEFAULT_VALUE	0
+#endif
 
 enum pm_qos_flags_status {
 	PM_QOS_FLAGS_UNDEFINED = -1,
@@ -42,6 +77,7 @@ enum pm_qos_type {
 	PM_QOS_UNITIALIZED,
 	PM_QOS_MAX,		/* return the largest value */
 	PM_QOS_MIN,		/* return the smallest value */
+	PM_QOS_SUM		/* return the sum */
 };
 
 /*
@@ -61,6 +97,8 @@ struct pm_qos_constraints {
 struct pm_qos_request {
 	struct plist_node node;
 	struct pm_qos_constraints *qos;
+	int pm_qos_class;
+	struct delayed_work work;
 };
 
 struct pm_qos_flags_request {
@@ -144,8 +182,20 @@ bool pm_qos_update_flags(struct pm_qos_flags *pqf,
 			 struct pm_qos_flags_request *req,
 			 enum pm_qos_req_action action, s32 val);
 
+/* 展讯 4.14 兼容的 legacy PM QoS 接口（kernel/power/pm_qos_legacy.c） */
+void pm_qos_add_request(struct pm_qos_request *req, int pm_qos_class, s32 value);
+void pm_qos_update_request(struct pm_qos_request *req, s32 new_value);
+void pm_qos_update_request_timeout(struct pm_qos_request *req, s32 new_value,
+				   unsigned long timeout_us);
+void pm_qos_remove_request(struct pm_qos_request *req);
+int pm_qos_request(int pm_qos_class);
+int pm_qos_request_active(struct pm_qos_request *req);
+int pm_qos_add_notifier(int pm_qos_class, struct notifier_block *notifier);
+int pm_qos_remove_notifier(int pm_qos_class, struct notifier_block *notifier);
+
 #ifdef CONFIG_CPU_IDLE
 s32 cpu_latency_qos_limit(void);
+
 bool cpu_latency_qos_request_active(struct pm_qos_request *req);
 void cpu_latency_qos_add_request(struct pm_qos_request *req, s32 value);
 void cpu_latency_qos_update_request(struct pm_qos_request *req, s32 new_value);

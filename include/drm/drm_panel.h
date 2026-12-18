@@ -131,6 +131,9 @@ struct drm_panel_funcs {
  * struct drm_panel - DRM panel object
  */
 struct drm_panel {
+	/* 展讯 4.14 BSP 扩展（sysfs/sprd_panel 使用） */
+	struct drm_device *drm;
+	struct drm_connector *connector;
 	/**
 	 * @dev:
 	 *
@@ -179,6 +182,9 @@ void drm_panel_init(struct drm_panel *panel, struct device *dev,
 
 void drm_panel_add(struct drm_panel *panel);
 void drm_panel_remove(struct drm_panel *panel);
+
+int drm_panel_attach(struct drm_panel *panel, struct drm_connector *connector);
+int drm_panel_detach(struct drm_panel *panel);
 
 int drm_panel_prepare(struct drm_panel *panel);
 int drm_panel_unprepare(struct drm_panel *panel);

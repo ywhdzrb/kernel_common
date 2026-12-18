@@ -25,6 +25,12 @@
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/pm_qos.h>
+#include <linux/topology.h>
+
+static void pm_qos_clusterx_freq_init(struct cpufreq_policy *policy);
+static void pm_qos_clusterx_freq_exit(struct cpufreq_policy *policy);
+
+
 #include <linux/slab.h>
 #include <linux/suspend.h>
 #include <linux/syscore_ops.h>
@@ -113,7 +119,8 @@ bool have_governor_per_policy(void)
 }
 EXPORT_SYMBOL_GPL(have_governor_per_policy);
 
-static struct kobject *cpufreq_global_kobject;
+struct kobject *cpufreq_global_kobject;
+EXPORT_SYMBOL_GPL(cpufreq_global_kobject);
 
 struct kobject *get_governor_parent_kobj(struct cpufreq_policy *policy)
 {
@@ -1525,6 +1532,9 @@ static int cpufreq_online(unsigned int cpu)
 	if (cpufreq_thermal_control_enabled(cpufreq_driver))
 		policy->cdev = of_cpufreq_cooling_register(policy);
 
+	/* 策略 min/max 与 freq_table 已就绪，此时再挂 PM QoS notifier */
+	pm_qos_clusterx_freq_init(policy);
+
 	pr_debug("initialization complete\n");
 
 	return 0;
@@ -1544,6 +1554,7 @@ out_exit_policy:
 		cpufreq_driver->exit(policy);
 
 out_free_policy:
+	pm_qos_clusterx_freq_exit(policy);
 	cpufreq_policy_free(policy);
 	return ret;
 }
@@ -1604,6 +1615,8 @@ static void __cpufreq_offline(unsigned int cpu, struct cpufreq_policy *policy)
 			CPUFREQ_NAME_LEN);
 	else
 		policy->last_policy = policy->policy;
+
+	pm_qos_clusterx_freq_exit(policy);
 
 	if (cpufreq_thermal_control_enabled(cpufreq_driver)) {
 		cpufreq_cooling_unregister(policy->cdev);
@@ -2221,6 +2234,83 @@ static int __target_index(struct cpufreq_policy *policy, int index)
 	return retval;
 }
 
+static int pm_qos_clusterx_freq_handler(struct notifier_block *nb,
+		unsigned long val, void *v)
+{
+	struct cpufreq_policy *policy = container_of(nb, struct cpufreq_policy, pm_qos_freq_nb);
+	int ret = -1;
+
+	if (down_write_trylock(&policy->rwsem)) {
+		if (!policy_is_inactive(policy))
+			ret = __cpufreq_driver_target(policy, policy->target_freq, CPUFREQ_RELATION_L);
+		up_write(&policy->rwsem);
+	}
+
+	return ret;
+}
+
+static void pm_qos_clusterx_freq_init(struct cpufreq_policy *policy)
+{
+	int cluster_id = topology_physical_package_id(policy->cpu);
+	int max_cls, min_cls, ret;
+
+	if (policy->pm_qos_freq_registered)
+		return;
+
+	switch (cluster_id) {
+	case CPU_CLUSTER0:
+		max_cls = PM_QOS_CLUSTER0_FREQ_MAX;
+		min_cls = PM_QOS_CLUSTER0_FREQ_MIN;
+		break;
+	case CPU_CLUSTER1:
+		max_cls = PM_QOS_CLUSTER1_FREQ_MAX;
+		min_cls = PM_QOS_CLUSTER1_FREQ_MIN;
+		break;
+	default:
+		pr_warn("more cluster id is not support yet!\n");
+		return;
+	}
+
+	policy->pm_qos_freq_nb = (struct notifier_block){
+		.notifier_call = pm_qos_clusterx_freq_handler,
+	};
+	ret = pm_qos_add_notifier(max_cls, &policy->pm_qos_freq_nb);
+	if (ret) {
+		pr_warn("failed to register pm_qos max notifier: %d\n", ret);
+		return;
+	}
+	ret = pm_qos_add_notifier(min_cls, &policy->pm_qos_freq_nb);
+	if (ret) {
+		pr_warn("failed to register pm_qos min notifier: %d\n", ret);
+		pm_qos_remove_notifier(max_cls, &policy->pm_qos_freq_nb);
+		return;
+	}
+	policy->pm_qos_freq_registered = true;
+}
+
+static void pm_qos_clusterx_freq_exit(struct cpufreq_policy *policy)
+{
+	int cluster_id = topology_physical_package_id(policy->cpu);
+
+	if (!policy->pm_qos_freq_registered)
+		return;
+
+	switch (cluster_id) {
+	case CPU_CLUSTER0:
+		pm_qos_remove_notifier(PM_QOS_CLUSTER0_FREQ_MAX, &policy->pm_qos_freq_nb);
+		pm_qos_remove_notifier(PM_QOS_CLUSTER0_FREQ_MIN, &policy->pm_qos_freq_nb);
+		break;
+	case CPU_CLUSTER1:
+		pm_qos_remove_notifier(PM_QOS_CLUSTER1_FREQ_MAX, &policy->pm_qos_freq_nb);
+		pm_qos_remove_notifier(PM_QOS_CLUSTER1_FREQ_MIN, &policy->pm_qos_freq_nb);
+		break;
+	default:
+		pr_warn("more cluster id is not support yet!\n");
+		break;
+	}
+	policy->pm_qos_freq_registered = false;
+}
+
 int __cpufreq_driver_target(struct cpufreq_policy *policy,
 			    unsigned int target_freq,
 			    unsigned int relation)
@@ -2228,8 +2318,27 @@ int __cpufreq_driver_target(struct cpufreq_policy *policy,
 	unsigned int old_target_freq = target_freq;
 	int index;
 
+	unsigned int qos_max_freq = PM_QOS_FREQ_MAX_DEFAULT_VALUE;
+	unsigned int qos_min_freq = PM_QOS_FREQ_MIN_DEFAULT_VALUE;
+	unsigned int cluster_id;
+
+	policy->target_freq = target_freq;
+
 	if (cpufreq_disabled())
 		return -ENODEV;
+
+	/* 展讯 PM QoS 集群频率限制（MAX/MIN） */
+	cluster_id = topology_physical_package_id(policy->cpu);
+	if (CPU_CLUSTER0 == cluster_id) {
+		qos_max_freq = pm_qos_request(PM_QOS_CLUSTER0_FREQ_MAX);
+		qos_min_freq = pm_qos_request(PM_QOS_CLUSTER0_FREQ_MIN);
+	} else if (CPU_CLUSTER1 == cluster_id) {
+		qos_max_freq = pm_qos_request(PM_QOS_CLUSTER1_FREQ_MAX);
+		qos_min_freq = pm_qos_request(PM_QOS_CLUSTER1_FREQ_MIN);
+	} else {
+		pr_warn("more cluster id is not support yet!\n");
+	}
+	target_freq = clamp_val(target_freq, qos_min_freq, qos_max_freq);
 
 	/* Make sure that target_freq is within supported range */
 	target_freq = clamp_val(target_freq, policy->min, policy->max);
@@ -2512,6 +2621,13 @@ static int cpufreq_set_policy(struct cpufreq_policy *policy,
 	 * Verify that the CPU speed can be set within these limits and make sure
 	 * that min <= max.
 	 */
+	ret = cpufreq_driver->verify(&new_data);
+	if (ret)
+		return ret;
+
+	/* 展讯 sprd_cpu_cooling 等策略 notifier 在策略生效前调整 min/max */
+	blocking_notifier_call_chain(&cpufreq_policy_notifier_list,
+				     CPUFREQ_ADJUST, &new_data);
 	ret = cpufreq_driver->verify(&new_data);
 	if (ret)
 		return ret;

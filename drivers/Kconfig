@@ -31,6 +31,7 @@ source "drivers/block/Kconfig"
 source "drivers/nvme/Kconfig"
 
 source "drivers/misc/Kconfig"
+source "drivers/wcn/Kconfig"
 
 source "drivers/ide/Kconfig"
 
@@ -236,3 +237,5 @@ source "drivers/counter/Kconfig"
 
 source "drivers/most/Kconfig"
 endmenu
+source "drivers/trusty/Kconfig"
+source "drivers/cpuhotplug/Kconfig"

@@ -1,0 +1,3 @@
+source "drivers/staging/sprd/mailbox/Kconfig"
+
+source "drivers/staging/sprd/debug_log/Kconfig"

@@ -1,0 +1,12 @@
+config SPRD_CAMERA
+	tristate "Spreadtrum Camera Driver (isp2.6, sharkl5)"
+	depends on ARCH_SPRD && ION_SPRD
+	help
+	  Spreadtrum camera driver: isp2.6 core + sharkl5 adapter + sensor/csi + flash.
+
+config SPRD_MMDVFS
+	tristate "Spreadtrum multimedia DVFS driver (mmdvfs, sharkl5)"
+	depends on ARCH_SPRD && PM_DEVFREQ && MFD_SYSCON
+	help
+	  Spreadtrum multimedia DVFS driver: devfreq governors and DVFS
+	  register control for camera/display multimedia subsystems.

@@ -83,6 +83,13 @@ struct thermal_zone_device_ops {
 	ANDROID_KABI_RESERVE(1);
 };
 
+/* 展讯 4.14 cooling 扩展回调；挂在 ops 的 KABI 预留槽里，保持结构体大小不变 */
+struct thermal_cooling_device_ext_ops {
+	int (*online_everything)(struct thermal_cooling_device *);
+	int (*update_max_freq)(struct thermal_cooling_device *,
+			       struct thermal_zone_device *);
+};
+
 struct thermal_cooling_device_ops {
 	int (*get_max_state) (struct thermal_cooling_device *, unsigned long *);
 	int (*get_cur_state) (struct thermal_cooling_device *, unsigned long *);
@@ -91,7 +98,7 @@ struct thermal_cooling_device_ops {
 	int (*state2power)(struct thermal_cooling_device *, unsigned long, u32 *);
 	int (*power2state)(struct thermal_cooling_device *, u32, unsigned long *);
 
-	ANDROID_KABI_RESERVE(1);
+	ANDROID_KABI_USE(1, const struct thermal_cooling_device_ext_ops *ext_ops);
 };
 
 struct thermal_cooling_device {
@@ -300,7 +307,13 @@ struct thermal_zone_params {
 	 */
 	int offset;
 
-	ANDROID_KABI_RESERVE(1);
+	union {
+		u64 android_kabi_reserved1;
+		struct {
+			int thm_enable;
+			int reset_done;
+		};
+	};
 };
 
 /**

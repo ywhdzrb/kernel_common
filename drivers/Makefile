@@ -189,3 +189,6 @@ obj-$(CONFIG_GNSS)		+= gnss/
 obj-$(CONFIG_INTERCONNECT)	+= interconnect/
 obj-$(CONFIG_COUNTER)		+= counter/
 obj-$(CONFIG_MOST)		+= most/
+obj-y += wcn/
+obj-$(CONFIG_TRUSTY) += trusty/
+obj-$(CONFIG_SPRD_CPU_HOTPLUG_GOV)	+= cpuhotplug/

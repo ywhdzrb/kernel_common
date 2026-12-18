@@ -10,6 +10,10 @@
 #include "u_f.h"
 #include "u_os_desc.h"
 
+#ifdef CONFIG_USB_CONFIGFS_F_ACC
+void acc_disconnect(void);
+#endif
+
 #ifdef CONFIG_USB_CONFIGFS_UEVENT
 #include <linux/platform_device.h>
 #include <linux/kdev_t.h>
@@ -18,7 +22,6 @@
 #ifdef CONFIG_USB_CONFIGFS_F_ACC
 extern int acc_ctrlrequest_composite(struct usb_composite_dev *cdev,
 				const struct usb_ctrlrequest *ctrl);
-void acc_disconnect(void);
 #endif
 static struct class *android_class;
 static struct device *android_device;
@@ -235,9 +238,12 @@ static ssize_t gadget_dev_desc_bcdDevice_store(struct config_item *item,
 	ret = kstrtou16(page, 0, &bcdDevice);
 	if (ret)
 		return ret;
-	ret = is_valid_bcd(bcdDevice);
-	if (ret)
-		return ret;
+	/* bcdDevice of SPRD mtp device descriptor is set to 0xffff */
+	if (bcdDevice != 0xffff) {
+		ret = is_valid_bcd(bcdDevice);
+		if (ret)
+			return ret;
+	}
 
 	to_gadget_info(item)->cdev.desc.bcdDevice = cpu_to_le16(bcdDevice);
 	return len;

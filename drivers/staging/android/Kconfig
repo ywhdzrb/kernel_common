@@ -27,6 +27,11 @@ config DEBUG_KINFO
 
 source "drivers/staging/android/ion/Kconfig"
 
+config LOWMEMORYKILLER
+	bool "Low memory killer"
+	help
+	  Android low memory killer.
+
 endif # if ANDROID
 
 endmenu

@@ -14,6 +14,8 @@
 #define SPRD_PWM_PRESCALE	0x0
 #define SPRD_PWM_MOD		0x4
 #define SPRD_PWM_DUTY		0x8
+#define SPRD_PWM_PAT_LOW	0x10
+#define SPRD_PWM_PAT_HIGH	0x14
 #define SPRD_PWM_ENABLE		0x18
 
 #define SPRD_PWM_MOD_MAX	GENMASK(7, 0)
@@ -151,6 +153,8 @@ static int sprd_pwm_config(struct sprd_pwm_chip *spc, struct pwm_device *pwm,
 	 */
 	sprd_pwm_write(spc, pwm->hwpwm, SPRD_PWM_PRESCALE, prescale);
 	sprd_pwm_write(spc, pwm->hwpwm, SPRD_PWM_MOD, SPRD_PWM_MOD_MAX);
+	sprd_pwm_write(spc, pwm->hwpwm, SPRD_PWM_PAT_LOW, SPRD_PWM_DUTY_MSK);
+	sprd_pwm_write(spc, pwm->hwpwm, SPRD_PWM_PAT_HIGH, SPRD_PWM_DUTY_MSK);
 	sprd_pwm_write(spc, pwm->hwpwm, SPRD_PWM_DUTY, duty);
 
 	return 0;
@@ -285,6 +289,7 @@ static int sprd_pwm_remove(struct platform_device *pdev)
 
 static const struct of_device_id sprd_pwm_of_match[] = {
 	{ .compatible = "sprd,ums512-pwm", },
+	{ .compatible = "sprd,sharkl5-pwm", },
 	{ },
 };
 MODULE_DEVICE_TABLE(of, sprd_pwm_of_match);

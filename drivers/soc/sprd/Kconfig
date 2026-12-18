@@ -1,0 +1,23 @@
+menu "SPRD SoC drivers"
+source "drivers/soc/sprd/iommu/Kconfig"
+source "drivers/soc/sprd/modem/sipc/Kconfig"
+source "drivers/soc/sprd/modem/cproc/Kconfig"
+source "drivers/soc/sprd/modem/iq/Kconfig"
+source "drivers/soc/sprd/modem/dvfs/Kconfig"
+source "drivers/soc/sprd/domain/Kconfig"
+source "drivers/soc/sprd/pub/Kconfig"
+source "drivers/soc/sprd/autotest/Kconfig"
+source "drivers/soc/sprd/debug/sysdump/Kconfig"
+endmenu
+
+config SPRD_PMIC_SYSCON
+	tristate "Spreadtrum PMIC global driver"
+	depends on MFD_SC27XX_PMIC || COMPILE_TEST
+	help
+	  Enable this configuration option to enable pmic global driver.
+
+config SPRD_7SRESET
+	tristate "Spreadtrum PMIC 7s reset driver"
+	depends on ARCH_SPRD || COMPILE_TEST
+	help
+	  This driver supports 7S reset of PMIC (2730, 2731, 2720, 2721).

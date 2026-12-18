@@ -137,12 +137,16 @@ struct musb_io;
  * @recover:	platform-specific babble recovery
  * @vbus_status: returns vbus status if possible
  * @set_vbus:	forces vbus status
+ * @adjust_channel_params: pre check for standard dma channel_program func
  * @pre_root_reset_end: called before the root usb port reset flag gets cleared
  * @post_root_reset_end: called after the root usb port reset flag gets cleared
  * @phy_callback: optional callback function for the phy to call
+ * @phy_set_emphasis: enable/disable HS transmit pre-emphasis
+ * @host_fifo_cfg: optional host-mode fifo configuration
  */
 struct musb_platform_ops {
 
+#define MUSB_DMA_SPRD		BIT(10)
 #define MUSB_G_NO_SKB_RESERVE	BIT(9)
 #define MUSB_DA8XX		BIT(8)
 #define MUSB_PRESERVE_SESSION	BIT(7)
@@ -154,6 +158,8 @@ struct musb_platform_ops {
 #define MUSB_IN_TUSB		BIT(1)
 #define MUSB_INDEXED_EP		BIT(0)
 	u32	quirks;
+	const struct musb_fifo_cfg *host_fifo_cfg;
+	unsigned int host_fifo_cfg_size;
 
 	int	(*init)(struct musb *musb);
 	int	(*exit)(struct musb *musb);
@@ -186,10 +192,14 @@ struct musb_platform_ops {
 	int	(*vbus_status)(struct musb *musb);
 	void	(*set_vbus)(struct musb *musb, int on);
 
+	int	(*adjust_channel_params)(struct dma_channel *channel,
+				u16 packet_sz, u8 *mode,
+				dma_addr_t *dma_addr, u32 *len);
 	void	(*pre_root_reset_end)(struct musb *musb);
 	void	(*post_root_reset_end)(struct musb *musb);
 	int	(*phy_callback)(enum musb_vbus_id_status status);
 	void	(*clear_ep_rxintr)(struct musb *musb, int epnum);
+	void	(*phy_set_emphasis)(struct musb *musb, bool enabled);
 };
 
 /*
@@ -358,6 +368,8 @@ struct musb {
 	bool			session;
 	unsigned long		quirk_retries;
 	bool			is_host;
+	bool			is_offload;	/* i2s mode for usb audio */
+	bool			offload_used;
 
 	int			a_wait_bcon;	/* VBUS timeout in msecs */
 	unsigned long		idle_timeout;	/* Next timeout in jiffies */
@@ -415,6 +427,9 @@ struct musb {
 #ifdef CONFIG_DEBUG_FS
 	struct dentry		*debugfs_root;
 #endif
+	int			shutdowning;
+	bool			power_always_on;
+	bool			restore_complete;
 };
 
 /* This must be included after struct musb is defined */
@@ -591,6 +606,14 @@ static inline void musb_platform_clear_ep_rxintr(struct musb *musb, int epnum)
 	if (musb->ops->clear_ep_rxintr)
 		musb->ops->clear_ep_rxintr(musb, epnum);
 }
+
+static inline void musb_platform_emphasis_set(struct musb *musb, bool enabled)
+{
+	if (musb->ops->phy_set_emphasis)
+		musb->ops->phy_set_emphasis(musb, enabled);
+}
+
+extern void musb_reset_all_fifo_2_default(struct musb *musb);
 
 static inline void musb_set_state(struct musb *musb,
 				  enum usb_otg_state otg_state)

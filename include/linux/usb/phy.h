@@ -126,6 +126,10 @@ struct usb_phy {
 	/* initialize/shutdown the phy */
 	int	(*init)(struct usb_phy *x);
 	void	(*shutdown)(struct usb_phy *x);
+	/* 展讯 4.14 BSP 扩展回调（phy-sprd-sharkl5.c 使用） */
+	int	(*post_init)(struct usb_phy *x);
+	int	(*reset_phy)(struct usb_phy *x);
+	void	(*set_emphasis)(struct usb_phy *x, bool enabled);
 
 	/* enable/disable VBUS */
 	int	(*set_vbus)(struct usb_phy *x, int on);

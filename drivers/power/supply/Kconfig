@@ -731,6 +731,20 @@ config FUEL_GAUGE_SC27XX
 	  Say Y here to enable support for fuel gauge with SC27XX
 	  PMIC chips.
 
+config FAST_CHARGER_SC2730
+	tristate "Spreadtrum SC2730 fast charger driver"
+	depends on MFD_SC27XX_PMIC || COMPILE_TEST
+	help
+	  Say Y here to enable support for fast charging with SC2730
+	  PMIC chips.
+
+config CHARGER_ETA6947
+	tristate "ETA6947 battery charger driver"
+	depends on I2C
+	help
+	  Say Y here to enable support for the ETA6947 standalone
+	  battery charger IC (i2c, compatible eta,eta6947_chg).
+
 config CHARGER_UCS1002
 	tristate "Microchip UCS1002 USB Port Power Controller"
 	depends on I2C

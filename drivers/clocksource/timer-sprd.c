@@ -207,3 +207,12 @@ static int __init sprd_suspend_timer_init(struct device_node *np)
 TIMER_OF_DECLARE(sc9860_timer, "sprd,sc9860-timer", sprd_timer_init);
 TIMER_OF_DECLARE(sc9860_persistent_timer, "sprd,sc9860-suspend-timer",
 		 sprd_suspend_timer_init);
+TIMER_OF_DECLARE(sharkl5_timer, "sprd,sharkl5-timer", sprd_timer_init);
+TIMER_OF_DECLARE(sharkl5_persistent_timer, "sprd,sharkl5-suspend-timer",
+		 sprd_suspend_timer_init);
+TIMER_OF_DECLARE(roc1_timer, "sprd,roc1-timer", sprd_timer_init);
+TIMER_OF_DECLARE(roc1_persistent_timer, "sprd,roc1-suspend-timer",
+		 sprd_suspend_timer_init);
+TIMER_OF_DECLARE(orca_timer, "sprd,orca-timer", sprd_timer_init);
+TIMER_OF_DECLARE(orca_persistent_timer, "sprd,orca-suspend-timer",
+		 sprd_suspend_timer_init);

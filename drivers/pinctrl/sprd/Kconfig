@@ -19,3 +19,9 @@ config PINCTRL_SPRD_SC9860
 	select PINCTRL_SPRD
 	help
 	  Say Y here to enable Spreadtrum SC9860 pinctrl driver
+config PINCTRL_SPRD_SHARKL5
+	bool "Spreadtrum SharkL5 pinctrl driver"
+	select PINCTRL_SPRD
+	help
+	  Say Y here to enable Spreadtrum SharkL5 pinctrl driver
+
