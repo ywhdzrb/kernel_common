@@ -191,14 +191,15 @@ void machine_restart(char *cmd)
 	smp_send_stop();
 
 	/*
-	 * UpdateCapsule() depends on the system being reset via
-	 * ResetSystem().
+	 * W527: 平台复位走 spi-sprd-adi restart handler（PMIC 复位），
+	 * UEFI s16b 固件的 ResetSystem 实测会卡死在固件里。
+	 * 所以优先调用 restart handler，没有注册 handler 时才回退 EFI ResetSystem
+	 *（UpdateCapsule() 依赖 ResetSystem 的语义只在没有平台 handler 时需要）。
 	 */
+	do_kernel_restart(cmd);
+
 	if (efi_enabled(EFI_RUNTIME_SERVICES))
 		efi_reboot(reboot_mode, NULL);
-
-	/* Now call the architecture specific reboot code. */
-	do_kernel_restart(cmd);
 
 	/*
 	 * Whoops - the architecture was unable to reboot.
