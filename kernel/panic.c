@@ -33,6 +33,12 @@
 #include <linux/debugfs.h>
 #include <linux/sysfs.h>
 #include <asm/sections.h>
+#include <linux/io.h>
+#include <linux/vmalloc.h>
+#include <asm/pgtable.h>
+#include <asm/cacheflush.h>
+#include <asm/memory.h>
+
 
 #define PANIC_TIMER_STEP 100
 #define PANIC_BLINK_SPD 18
@@ -810,3 +816,99 @@ static int __init panic_on_taint_setup(char *s)
 	return 0;
 }
 early_param("panic_on_taint", panic_on_taint_setup);
+
+
+/*
+ * W527 panic log：注册标准 kmsg_dumper，panic/oops 时把内核日志尾部轮流写到
+ * warm-boot 保留内存 (0x853f0000, 64KB, 4 个 16KB 槽)。该保留区在 5.10 线性
+ * 映射下不可直接访问（phys_to_virt 访问会 Oops），改为 subsys_initcall 中
+ * ioremap 显式映射，通过 readl/writel/memcpy_toio 读写；日志文本先读进普通
+ * 内存缓冲，再拷到 io 映射。4.14 启动后经 /proc/kcore 读回。
+ */
+#define W527_LOG_PHYS	0x853f0000ULL
+#define W527_LOG_SIZE	0x10000UL
+#define W527_SLOT_SIZE	0x4000UL
+#define W527_SLOT_NUM	4
+#define W527_LOG_MAGIC	0x37323557U	/* bytes "W527" */
+
+struct w527_log_hdr {
+	u32 magic;
+	u32 seq;
+	u32 len;
+	u32 pad;
+};
+
+static void __iomem *w527_log_base;
+static char w527_log_buf[W527_SLOT_SIZE];
+
+static void w527_log_dump(struct kmsg_dumper *dumper, enum kmsg_dump_reason reason)
+{
+	void __iomem *slot;
+	u32 max_seq = 0, new_seq, magic, seq;
+	bool found = false;
+	size_t len = 0;
+	int i;
+
+	if (!w527_log_base)
+		return;
+	for (i = 0; i < W527_SLOT_NUM; i++) {
+		void __iomem *h = w527_log_base + i * W527_SLOT_SIZE;
+		magic = readl(h);
+		if (magic == W527_LOG_MAGIC) {
+			seq = readl(h + 4);
+			if (!found || seq > max_seq) {
+				max_seq = seq;
+				found = true;
+			}
+		}
+	}
+	new_seq = found ? max_seq + 1 : 0;
+	slot = w527_log_base + (new_seq % W527_SLOT_NUM) * W527_SLOT_SIZE;
+	writel(0, slot);
+	writel(new_seq, slot + 4);
+	writel(0, slot + 8);
+	wmb();
+	memset(w527_log_buf, 0, sizeof(w527_log_buf));
+	kmsg_dump_get_buffer(dumper, true, w527_log_buf,
+			     W527_SLOT_SIZE - sizeof(struct w527_log_hdr), &len);
+	if (len > W527_SLOT_SIZE - sizeof(struct w527_log_hdr))
+		len = W527_SLOT_SIZE - sizeof(struct w527_log_hdr);
+	memcpy_toio(slot + sizeof(struct w527_log_hdr), w527_log_buf, len);
+	writel(new_seq, slot + 4);
+	writel((u32)len, slot + 8);
+	wmb();
+	writel(W527_LOG_MAGIC, slot);
+}
+
+static struct kmsg_dumper w527_log_dumper = {
+	.dump = w527_log_dump,
+	.max_reason = KMSG_DUMP_OOPS,
+};
+
+static int __init w527_log_init(void)
+{
+	struct vm_struct *area;
+	static const char mark[] = "W527BOOT-v20";
+
+	/*
+	 * 5.10 arm64 的 ioremap() 对 pfn_valid 的 RAM 直接拒绝（返回 NULL）；
+	 * 这里绕过 __ioremap_caller 的检查，自行 get_vm_area + 建立 Normal-NC
+	 * 页表映射（无需 dcache 维护），再写标记并注册 kmsg_dumper。
+	 */
+	area = get_vm_area(W527_LOG_SIZE, VM_IOREMAP);
+	if (!area)
+		return -ENOMEM;
+	if (ioremap_page_range((unsigned long)area->addr,
+			       (unsigned long)area->addr + W527_LOG_SIZE,
+			       (phys_addr_t)W527_LOG_PHYS,
+			       __pgprot(PROT_NORMAL_NC))) {
+		vunmap(area->addr);
+		return -ENOMEM;
+	}
+	w527_log_base = (void __iomem *)area->addr;
+	memcpy_toio(w527_log_base + 0xFF00, mark, sizeof(mark));
+	kmsg_dump_register(&w527_log_dumper);
+	pr_info("W527LOG ready va=%px\n", w527_log_base);
+	return 0;
+}
+subsys_initcall(w527_log_init);

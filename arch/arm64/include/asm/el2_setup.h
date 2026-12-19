@@ -175,7 +175,7 @@
 	__init_el2_sctlr
 	__init_el2_timers
 	__init_el2_debug
-	__init_el2_lor
+	/* W527 真机 EL2 调试：暂不写 LORC_EL1（4.14 未做，避免真机 LOR 寄存器异常） */
 	__init_el2_stage2
 	__init_el2_gicv3
 	__init_el2_hstr

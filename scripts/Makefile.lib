@@ -315,6 +315,8 @@ quiet_cmd_gzip = GZIP    $@
 # ---------------------------------------------------------------------------
 DTC ?= $(objtree)/scripts/dtc/dtc
 DTC_FLAGS += -Wno-interrupt_provider
+# 5.10 的 U-Boot 需要基础 DTB 带 __symbols__ 才能应用原厂 dtbo overlay
+DTC_FLAGS += -@
 
 # Disable noisy checks by default
 ifeq ($(findstring 1,$(KBUILD_EXTRA_WARN)),)

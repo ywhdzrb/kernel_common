@@ -18,6 +18,7 @@
 
 #include <linux/debugfs.h>
 #include <linux/device.h>
+#include <linux/string.h>
 #include <linux/delay.h>
 #include <linux/dma-map-ops.h>
 #include <linux/init.h>
@@ -731,6 +732,20 @@ EXPORT_SYMBOL_GPL(wait_for_device_probe);
  *
  * If the device has a parent, runtime-resume the parent before driver probing.
  */
+
+static void w527_probe_log(struct device *dev, int ret)
+{
+	const char *n = dev_name(dev);
+	if (ret >= 0 || !n)
+		return;
+	if (strstr(n, "usb") || strstr(n, "hsphy") || strstr(n, "phy") ||
+	    strstr(n, "musb") || strstr(n, "udc") || strstr(n, "extcon") ||
+	    strstr(n, "spi") || strstr(n, "sc27") || strstr(n, "pmic") ||
+	    strstr(n, "sdhc") || strstr(n, "mmc") || strstr(n, "clk") ||
+	    strstr(n, "clock") || strstr(n, "gate") || strstr(n, "aon"))
+		pr_emerg("W527PROBE %s -> %d\n", n, ret);
+}
+
 int driver_probe_device(struct device_driver *drv, struct device *dev)
 {
 	int ret = 0;
@@ -750,6 +765,7 @@ int driver_probe_device(struct device_driver *drv, struct device *dev)
 		ret = really_probe_debug(dev, drv);
 	else
 		ret = really_probe(dev, drv);
+	w527_probe_log(dev, ret);
 	pm_request_idle(dev);
 
 	if (dev->parent)

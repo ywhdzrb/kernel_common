@@ -1248,14 +1248,25 @@ static void __init gic_smp_init(void)
 				  "irqchip/arm/gicv3:starting",
 				  gic_starting_cpu, NULL);
 
-	/* Register all 8 non-secure SGIs */
-	base_sgi = __irq_domain_alloc_irqs(gic_data.domain, -1, 8,
+	/*
+	 * Register all 16 SGIs: 0..7 are used by the kernel IPI framework,
+	 * 8..15 stay mapped so secure world IPIs (Trusty IPI_TRUSTY_SMC = 13)
+	 * can be requested as percpu IRQs by trusty-irq.
+	 */
+	base_sgi = __irq_domain_alloc_irqs(gic_data.domain, -1, 16,
 					   NUMA_NO_NODE, &sgi_fwspec,
 					   false, NULL);
 	if (WARN_ON(base_sgi <= 0))
 		return;
 
 	set_smp_ipi_range(base_sgi, 8);
+}
+
+int gic_get_sgi_virq(unsigned int hwirq)
+{
+	if (hwirq >= 16)
+		return -EINVAL;
+	return irq_find_mapping(gic_data.domain, hwirq);
 }
 
 static int gic_set_affinity(struct irq_data *d, const struct cpumask *mask_val,

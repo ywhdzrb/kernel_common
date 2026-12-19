@@ -58,6 +58,10 @@ static int trusty_irq_cpuhp_slot = -1;
 
 #define IPI_TRUSTY_SMC	13
 
+#ifdef CONFIG_ARM_GIC_V3
+extern int gic_get_sgi_virq(unsigned int hwirq);
+#endif
+
 static void trusty_irq_enable_pending_irqs(struct trusty_irq_state *is,
 					   struct trusty_irq_irqset *irqset,
 					   bool percpu)
@@ -252,6 +256,14 @@ static int trusty_irq_create_irq_mapping(struct trusty_irq_state *is, int irq)
 	u32 range_base;
 	u32 range_end;
 	struct of_phandle_args oirq;
+
+#ifdef CONFIG_ARM_GIC_V3
+	if (is->gic_version == SPRD_GIC_V3 && irq == IPI_TRUSTY_SMC) {
+		int virq = gic_get_sgi_virq(IPI_TRUSTY_SMC);
+
+		return virq > 0 ? virq : -EINVAL;
+	}
+#endif
 
 	/* check if "interrupt-ranges" property is present */
 	if (!of_find_property(is->dev->of_node, "interrupt-ranges", NULL)) {

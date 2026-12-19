@@ -351,6 +351,11 @@ static void ion_dma_buf_kunmap(struct dma_buf *dmabuf, unsigned long offset,
 {
 }
 
+static bool ion_sg_table_is_mapped(struct sg_table *table)
+{
+	return table && table->sgl && memblock_is_map_memory(sg_dma_address(table->sgl));
+}
+
 static int ion_dma_buf_begin_cpu_access(struct dma_buf *dmabuf,
 					enum dma_data_direction direction)
 {
@@ -369,8 +374,9 @@ static int ion_dma_buf_begin_cpu_access(struct dma_buf *dmabuf,
 
 	mutex_lock(&buffer->lock);
 	list_for_each_entry(a, &buffer->attachments, list) {
-		dma_sync_sg_for_cpu(a->dev, a->table->sgl, a->table->nents,
-				    direction);
+		if (ion_sg_table_is_mapped(a->table))
+			dma_sync_sg_for_cpu(a->dev, a->table->sgl, a->table->nents,
+					    direction);
 	}
 	mutex_unlock(&buffer->lock);
 
@@ -391,8 +397,9 @@ static int ion_dma_buf_end_cpu_access(struct dma_buf *dmabuf,
 
 	mutex_lock(&buffer->lock);
 	list_for_each_entry(a, &buffer->attachments, list) {
-		dma_sync_sg_for_device(a->dev, a->table->sgl, a->table->nents,
-				       direction);
+		if (ion_sg_table_is_mapped(a->table))
+			dma_sync_sg_for_device(a->dev, a->table->sgl, a->table->nents,
+					       direction);
 	}
 	mutex_unlock(&buffer->lock);
 
@@ -469,13 +476,15 @@ int ion_alloc(size_t len, unsigned int heap_id_mask, unsigned int flags)
 	}
 
 	buffer->priv_virt = (void *)attachment;
+	attachment->dev = buffer->dev->dev.this_device;
 	ion_dma_buf_attach(dmabuf, attachment);
 
 	if (!(flags & ION_FLAG_CACHED)) {
 		list_for_each_entry(a, &buffer->attachments, list) {
-			dma_sync_sg_for_device(a->dev, a->table->sgl,
-					    a->table->nents,
-					    DMA_BIDIRECTIONAL);
+			if (ion_sg_table_is_mapped(a->table))
+				dma_sync_sg_for_device(a->dev, a->table->sgl,
+						    a->table->nents,
+						    DMA_BIDIRECTIONAL);
 		}
 	}
 
@@ -564,13 +573,15 @@ struct dma_buf *ion_new_alloc(size_t len, unsigned int heap_id_mask,
 		return (struct dma_buf *)-ENOMEM;
 	}
 	buffer->priv_virt = (void *)attachment;
+	attachment->dev = buffer->dev->dev.this_device;
 	ion_dma_buf_attach(dmabuf, attachment);
 
 	if (!(flags & ION_FLAG_CACHED)) {
 		list_for_each_entry(a, &buffer->attachments, list) {
-			dma_sync_sg_for_device(a->dev, a->table->sgl,
-				a->table->nents,
-				DMA_BIDIRECTIONAL);
+			if (ion_sg_table_is_mapped(a->table))
+				dma_sync_sg_for_device(a->dev, a->table->sgl,
+					a->table->nents,
+					DMA_BIDIRECTIONAL);
 		}
 	}
 

@@ -1433,6 +1433,8 @@ int usb_add_gadget_udc_release(struct device *parent, struct usb_gadget *gadget,
 
 	usb_initialize_gadget(parent, gadget, release);
 	ret = usb_add_gadget(gadget);
+	pr_emerg("W527UDC add parent='%s' ret=%d\n",
+		 parent ? dev_name(parent) : "(null)", ret);
 	if (ret)
 		usb_put_gadget(gadget);
 	return ret;

@@ -29,6 +29,7 @@
 #include <linux/sched.h>
 #include <linux/slab.h>
 #include <linux/usb.h>
+#include <linux/err.h>
 #include <linux/usb/phy.h>
 #include <linux/usb/usb_phy_generic.h>
 #include <linux/wait.h>
@@ -520,6 +521,9 @@ static void musb_sprd_detect_cable(struct sprd_glue *glue)
 	unsigned long flags;
 	struct extcon_dev *id_ext = glue->id_edev ? glue->id_edev : glue->edev;
 
+	pr_emerg("W527USB detect usb=%d host=%d vbus_active=%d\n",
+		 extcon_get_state(glue->edev, EXTCON_USB),
+		 extcon_get_state(id_ext, EXTCON_USB_HOST), glue->vbus_active);
 	spin_lock_irqsave(&glue->lock, flags);
 	if (extcon_get_state(id_ext, EXTCON_USB_HOST) == true) {
 		if (glue->vbus_active == 1) {
@@ -551,8 +555,13 @@ static int musb_sprd_resume_child(struct device *dev, void *data)
 {
 	int ret;
 
+	if (!dev->driver || dev->power.disable_depth > 0) {
+		pr_emerg("W527USB resume_child skip %s\n", dev_name(dev));
+		return 0;
+	}
 	ret = pm_runtime_get_sync(dev);
-	if (ret) {
+	pr_emerg("W527USB resume_child %s ret=%d\n", dev_name(dev), ret);
+	if (ret < 0) {
 		dev_err(dev, "musb child device enters resume failed!!!\n");
 		return ret;
 	}
@@ -564,6 +573,8 @@ static int musb_sprd_suspend_child(struct device *dev, void *data)
 {
 	int ret, cnt = 100;
 
+	if (!dev->driver || dev->power.disable_depth > 0)
+		return 0;
 	ret = pm_runtime_put_sync(dev);
 	if (ret)
 		dev_err(dev, "enters suspend failed, ret = %d\n", ret);
@@ -584,6 +595,7 @@ static bool musb_sprd_is_connect_host(struct sprd_glue *glue)
 	struct usb_phy *usb_phy = glue->xceiv;
 	enum usb_charger_type type = usb_phy->charger_detect(usb_phy);
 
+	pr_emerg("W527USB chg_type=%d\n", type);
 	if (type == SDP_TYPE || type == CDP_TYPE)
 		return true;
 
@@ -650,6 +662,8 @@ static void sprd_musb_work(struct work_struct *work)
 	}
 	glue->musb_work_running = 1;
 	glue->dr_mode = glue->wq_mode;
+	pr_emerg("W527USB work vbus=%d mode=%d\n",
+		 glue->vbus_active, glue->dr_mode);
 	dev_dbg(glue->dev, "%s enter: vbus = %d mode = %d\n",
 			__func__, glue->vbus_active, glue->dr_mode);
 
@@ -671,15 +685,24 @@ static void sprd_musb_work(struct work_struct *work)
 			glue->charging_mode = true;
 			spin_unlock_irqrestore(&glue->lock, flags);
 
+			pr_emerg("W527USB charging-only, skip device mode\n");
 			dev_info(glue->dev,
 			 "Don't need resume musb device in charging mode!\n");
 			goto end;
 		}
+		pr_emerg("W527USB pmpre glue st=%d use=%d dis=%d cc=%d child st=%d use=%d\n",
+			 glue->dev->power.runtime_status,
+			 atomic_read(&glue->dev->power.usage_count),
+			 glue->dev->power.disable_depth,
+			 atomic_read(&glue->dev->power.child_count),
+			 glue->musb->dev.power.runtime_status,
+			 atomic_read(&glue->musb->dev.power.usage_count));
 		cnt = 100;
 		while (!pm_runtime_suspended(glue->dev)
 			&& (--cnt > 0))
 			msleep(200);
 
+		pr_emerg("W527USB wait_suspended cnt=%d\n", cnt);
 		if (cnt <= 0) {
 			glue->dr_mode = USB_DR_MODE_UNKNOWN;
 			dev_err(glue->dev,
@@ -691,7 +714,7 @@ static void sprd_musb_work(struct work_struct *work)
 			MUSB_HST_MODE(musb);
 
 		ret = pm_runtime_get_sync(glue->dev);
-		if (ret) {
+		if (ret < 0) {
 			spin_lock_irqsave(&glue->lock, flags);
 			glue->dr_mode = USB_DR_MODE_UNKNOWN;
 			spin_unlock_irqrestore(&glue->lock, flags);
@@ -743,6 +766,8 @@ static void sprd_musb_work(struct work_struct *work)
 			&& glue->dr_mode == USB_DR_MODE_HOST))
 			__pm_stay_awake(glue->wake_lock);
 
+		pr_emerg("W527USB running as %s\n",
+			 glue->dr_mode == USB_DR_MODE_HOST ? "HOST" : "DEVICE");
 		dev_info(glue->dev, "is running as %s\n",
 			glue->dr_mode == USB_DR_MODE_HOST ? "HOST" : "DEVICE");
 		goto end;
@@ -937,11 +962,14 @@ static int musb_sprd_probe(struct platform_device *pdev)
 
 	glue->clk = devm_clk_get(dev, "core_clk");
 	if (IS_ERR(glue->clk)) {
+		pr_emerg("W527USB clk_get err=%ld\n", PTR_ERR(glue->clk));
 		dev_err(dev, "no core clk specified\n");
 		return PTR_ERR(glue->clk);
 	}
+	pr_emerg("W527USB clk ok\n");
 	ret = clk_prepare_enable(glue->clk);
 	if (ret) {
+		pr_emerg("W527USB clk_enable err=%d\n", ret);
 		dev_err(dev, "clk_prepare_enable(glue->clk) failed\n");
 		return ret;
 	}
@@ -949,9 +977,11 @@ static int musb_sprd_probe(struct platform_device *pdev)
 	glue->xceiv = devm_usb_get_phy_by_phandle(&pdev->dev, "usb-phy", 0);
 	if (IS_ERR(glue->xceiv)) {
 		ret = PTR_ERR(glue->xceiv);
+		pr_emerg("W527USB phy_get err=%d\n", ret);
 		dev_err(&pdev->dev, "Error getting usb-phy %d\n", ret);
 		goto err_core_clk;
 	}
+	pr_emerg("W527USB phy ok\n");
 
 	if (pdata.mode == MUSB_HOST ||
 		pdata.mode == MUSB_OTG) {
@@ -1019,9 +1049,11 @@ static int musb_sprd_probe(struct platform_device *pdev)
 		glue->edev = extcon_get_edev_by_phandle(glue->dev, 0);
 		if (IS_ERR(glue->edev)) {
 			ret = PTR_ERR(glue->edev);
+			pr_emerg("W527USB extcon_get err=%d\n", ret);
 			dev_err(dev, "failed to find vbus extcon device.\n");
 			goto err_glue_musb;
 		}
+		pr_emerg("W527USB extcon ok\n");
 		glue->vbus_nb.notifier_call = musb_sprd_vbus_notifier;
 		ret = extcon_register_notifier(glue->edev, EXTCON_USB,
 						&glue->vbus_nb);
@@ -1060,6 +1092,7 @@ static int musb_sprd_probe(struct platform_device *pdev)
 	pm_runtime_set_active(dev);
 	pm_runtime_enable(dev);
 	musb_sprd_detect_cable(glue);
+	pr_emerg("W527USB probe done\n");
 
 	return 0;
 
@@ -1239,6 +1272,7 @@ static int musb_sprd_runtime_suspend(struct device *dev)
 	unsigned long flags;
 	int ret;
 
+	pr_emerg("W527USB glue rt_suspend dr=%d\n", glue->dr_mode);
 	if (glue->dr_mode == USB_DR_MODE_HOST)
 		usb_phy_vbus_off(glue->xceiv);
 	else
@@ -1273,6 +1307,7 @@ static int musb_sprd_runtime_resume(struct device *dev)
 	struct sprd_glue *glue = dev_get_drvdata(dev);
 	struct musb *musb = platform_get_drvdata(glue->musb);
 
+	pr_emerg("W527USB glue rt_resume\n");
 	clk_prepare_enable(glue->clk);
 	glue->suspending = false;
 
@@ -1289,6 +1324,7 @@ static int musb_sprd_runtime_resume(struct device *dev)
 
 static int musb_sprd_runtime_idle(struct device *dev)
 {
+	pr_emerg("W527USB glue rt_idle\n");
 	dev_info(dev, "enter into idle mode\n");
 	return 0;
 }

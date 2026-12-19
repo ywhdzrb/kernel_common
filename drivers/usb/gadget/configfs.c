@@ -331,8 +331,24 @@ static ssize_t gadget_dev_desc_UDC_store(struct config_item *item,
 		}
 	}
 	mutex_unlock(&gi->lock);
+	{
+		static int w527_ok_cnt;
+		if (w527_ok_cnt < 3) {
+			w527_ok_cnt++;
+			pr_emerg("W527UDC bind#%d \'%.*s\' ok\n", w527_ok_cnt,
+				 (int)min_t(size_t, len, 64), page);
+		}
+	}
 	return len;
 err:
+	{
+		static int w527_err_cnt;
+		if (w527_err_cnt < 6) {
+			w527_err_cnt++;
+			pr_emerg("W527UDC bind#%d \'%.*s\' ret=%d\n", w527_err_cnt,
+				 (int)min_t(size_t, len, 64), page, ret);
+		}
+	}
 	kfree(name);
 	mutex_unlock(&gi->lock);
 	return ret;

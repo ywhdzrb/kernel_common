@@ -34,12 +34,13 @@
 		gpu-cooling0 = &gpu_cooling0;
 	};
 
-	memory@80000000 {
+	memory {
 		device_type = "memory";
-		reg = <0x0 0x80000000 0x0 0x80000000>;
+		/* 真机 U-Boot 探测 DRAM 512MiB；节点名须为 memory 供 fdt_fixup_memory_region 修正 */
+		reg = <0x0 0x80000000 0x0 0x20000000>;
 	};
 
-	reserved-memory {
+	reserved_memory: reserved-memory {
 		#address-cells = <0x2>;
 		#size-cells = <0x2>;
 		ranges;
@@ -73,7 +74,7 @@
 			reg = <0x0 0x98100000 0x0 0x4000000>;
 		};
 
-		s5_wb_reserved: writeback@9eb0c000 {
+		wb_reserved: s5_wb_reserved: writeback@9eb0c000 {
 			reg = <0x0 0x9eb0c000 0x0 0x12d000>;
 		};
 
@@ -87,8 +88,8 @@
 	};
 
 	chosen {
-		stdout-path = "/soc/ap-apb/serial@70100000";
-		bootargs = "earlycon=sprd_serial,0x70100000,115200n8 console=ttyS1,115200n8 loop.max_part=7 loglevel=1  swiotlb=1 init=/init root=/dev/mmcblk0p30 rootfstype=ext4 ro rootwait androidboot.hardware=uws6152_1h10_go androidboot.dtbo_idx=0 printk.devkmsg=on androidboot.selinux=permissive";
+		stdout-path = "/soc/apb@70000000/serial@100000";
+		bootargs = "earlycon=sprd_serial,0x70100000,115200n8 console=ttyS1,115200n8 console=tty0 loop.max_part=7 loglevel=7 ignore_loglevel swiotlb=1 init=/init root=/dev/mmcblk0p30 rootfstype=ext4 ro rootwait androidboot.hardware=uws6152_1h10_go androidboot.dtbo_idx=0 printk.devkmsg=on androidboot.selinux=permissive";
 	};
 };
 
@@ -345,7 +346,7 @@
 		arqos-threshold = [0c];
 		awqos-threshold = [0f];
 	};
-	s5_dpu: dpu@20300000 {
+	dpu: s5_dpu: dpu@20300000 {
 		compatible = "sprd,display-processor";
 		reg = <0 0x20300000 0 0x1000>;
 		syscons = <&s5_ap_ahb_regs 4 2 &s5_ap_ahb_regs 0xbc 0xff>;
@@ -402,7 +403,7 @@
 				};
 			};
 		};
-		s5_panel: panel {
+		panel: s5_panel: panel {
 			compatible = "sprd,generic-mipi-panel";
 			#address-cells = <1>;
 			#size-cells = <0>;

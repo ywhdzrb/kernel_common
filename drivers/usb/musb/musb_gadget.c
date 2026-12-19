@@ -1683,6 +1683,7 @@ static int musb_gadget_pullup(struct usb_gadget *gadget, int is_on)
 	unsigned long	flags;
 
 	is_on = !!is_on;
+	pr_emerg("W527MUSB pullup %d\n", is_on);
 
 	/* NOTE: this assumes we are sensing vbus; we'd rather
 	 * not pullup unless the B-session is active.

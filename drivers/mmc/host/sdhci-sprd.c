@@ -731,7 +731,6 @@ static int sdhci_sprd_remove(struct platform_device *pdev)
 
 static const struct of_device_id sdhci_sprd_of_match[] = {
 	{ .compatible = "sprd,sdhci-r11", },
-	{ .compatible = "sprd,sdhc-r11p1", },
 	{ }
 };
 MODULE_DEVICE_TABLE(of, sdhci_sprd_of_match);

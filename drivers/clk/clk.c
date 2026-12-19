@@ -3755,7 +3755,12 @@ static int __clk_core_init(struct clk_core *core)
 		rate = 0;
 	core->rate = core->req_rate = rate;
 
-	core->boot_enabled = clk_core_is_enabled(core);
+	/*
+	 * W527: 4.14 clk 框架注册阶段不访问硬件 is_enabled。
+	 * 5.10 在这里调用 .is_enabled 会在 sharkl5 gate 时钟注册时异常，
+	 * 沿用 4.14 行为，boot_enabled 留 false（仅影响 sync_state 保钟逻辑）。
+	 */
+	core->boot_enabled = false;
 
 	/*
 	 * Enable CLK_IS_CRITICAL clocks so newly added critical clocks

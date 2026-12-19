@@ -155,7 +155,12 @@ static void sysrq_handle_crash(int key)
 
 	trace_android_vh_sysrq_crash(current);
 
-	panic("sysrq triggered crash\n");
+	/*
+	 * W527: Android 用户态会通过 /proc/sysrq-trigger 写 'c' 主动触发
+	 * sysrq crash；这里改为只告警不 panic，避免 5.10 启动到 init 阶段
+	 * 被用户态故意打崩（原本 91s 处 init 触发 panic 循环）。
+	 */
+	pr_warn("W527: sysrq crash request ignored (key %d)\n", key);
 }
 static const struct sysrq_key_op sysrq_crash_op = {
 	.handler	= sysrq_handle_crash,
