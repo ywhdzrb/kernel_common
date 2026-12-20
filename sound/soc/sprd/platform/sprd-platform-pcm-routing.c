@@ -449,6 +449,16 @@ static const struct snd_soc_dapm_widget sprd_pcm_routing_widgets[] = {
 	SND_SOC_DAPM_AIF_OUT("BE_IF_DUMP_C", "BE_DAI_DUMP_C", 0, 0, 0, 0),
 	SND_SOC_DAPM_AIF_IN("BE_IF_HFP_P", "BE_DAI_HFP_P", 0, 0, 0, 0),
 	SND_SOC_DAPM_AIF_OUT("BE_IF_HFP_C", "BE_DAI_HFP_C", 0, 0, 0, 0),
+	/*
+	 * W527: vbc-dai.c 的 BE_DAI_DUMMY_AP01_P/C（BE_TEST_CODEC link 用的
+	 * DUMMY_VBC_DAI_NOTBE）在 vbc_dai_aif_map 里引用这两个 AIF 名，
+	 * 但 widget 表漏定义；5.10 ASoC 对缺失 widget 的 route 返回 -ENODEV
+	 * 导致 component probe 失败。
+	 */
+	SND_SOC_DAPM_AIF_IN("BE_IF_DUMMY_AP01_P", "BE_DAI_DUMMY_AP01_P",
+		0, 0, 0, 0),
+	SND_SOC_DAPM_AIF_OUT("BE_IF_DUMMY_AP01_C", "BE_DAI_DUMMY_AP01_C",
+		0, 0, 0, 0),
 	SND_SOC_DAPM_AIF_OUT("BE_IF_CAP_RECOGNISE_CODEC_C",
 			    "BE_DAI_CAP_RECOGNISE_CODEC_C", 0, 0, 0, 0),
 	SND_SOC_DAPM_AIF_IN("BE_IF_VOICE_PCM_P", "BE_DAI_VOICE_PCM_P",
@@ -608,6 +618,14 @@ static const struct snd_soc_dapm_widget sprd_pcm_routing_widgets[] = {
 		0, 0, &sprd_audio_be_switch[S_CODEC_TEST_C]),
 	SND_SOC_DAPM_SWITCH("S_CODEC_TEST_P", SND_SOC_NOPM,
 		0, 0, &sprd_audio_be_switch[S_CODEC_TEST_P]),
+	/*
+	 * W527: sprd_pcm_routing_intercon 里引用了 FE_DAI_CODEC_TEST_C/P，
+	 * 但没有对应 widget；5.10 ASoC 对无法解析的 route 返回 -ENODEV，导致
+	 * machine card 注册失败（soc_probe_component: snd_soc_dapm_add_routes
+	 * failed: -19）。补两个无硬件动作的连接节点即可。
+	 */
+	SND_SOC_DAPM_PGA("FE_DAI_CODEC_TEST_C", SND_SOC_NOPM, 0, 0, NULL, 0),
+	SND_SOC_DAPM_PGA("FE_DAI_CODEC_TEST_P", SND_SOC_NOPM, 0, 0, NULL, 0),
 	SND_SOC_DAPM_SWITCH("S_HFP_P", SND_SOC_NOPM,
 		0, 0, &sprd_audio_be_switch[S_HFP_P]),
 	SND_SOC_DAPM_SWITCH("S_HFP_C", SND_SOC_NOPM,

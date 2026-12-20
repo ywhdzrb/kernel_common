@@ -30,6 +30,8 @@
 #include "sprdwl.h"
 #include "npi.h"
 
+MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
+
 static int sprdwl_nl_send_generic(struct genl_info *info, u8 attr, u8 cmd,
 				  u32 len, u8 *data);
 static struct genl_family sprdwl_nl_genl_family;
@@ -52,7 +54,7 @@ static int sprdwl_get_flag(void)
 	set_fs(KERNEL_DS);
 
 	pos = &fp->f_pos;
-	vfs_read(fp, file_data, 1, pos);
+	kernel_read(fp, file_data, 1, pos);
 
 	filp_close(fp, NULL);
 	set_fs(fs);

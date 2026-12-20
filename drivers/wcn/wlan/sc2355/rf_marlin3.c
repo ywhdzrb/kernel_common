@@ -35,7 +35,10 @@
 #define OFS_MARK_STRING \
 	"#-----------------------------------------------------------------\r\n"
 
-extern char *saved_command_line;
+/* 5.10 不导出 saved_command_line；本机 cmdline 无 board_id，空串走默认配置 */
+static char *w527_board_cmdline = "";
+
+MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
 
 static struct nvm_name_table g_config_table[] = {
 	/* [Section 1: Version]
@@ -472,19 +475,19 @@ int get_wifi_config_param(struct wifi_conf_t *p)
 			__func__, wcn_get_chip_type(), SYSTEM_WIFI_AA_CONFIG_FILE);
 		return wifi_nvm_parse(SYSTEM_WIFI_AA_CONFIG_FILE, (void *)p);
 	}
-    if(strstr(saved_command_line,"board_id=S19612AA1") ||
-        strstr(saved_command_line,"board_id=S19612BA1") ||
-        strstr(saved_command_line,"board_id=S19612CA1") ||
-        strstr(saved_command_line,"board_id=S19612DA1") ||
-        strstr(saved_command_line,"board_id=S19612EA1") ||
-        strstr(saved_command_line,"board_id=S19612FA1") ||
-        strstr(saved_command_line,"board_id=S19612KA1") ||
-        strstr(saved_command_line,"board_id=S19612LA1")) {
+    if(strstr(w527_board_cmdline,"board_id=S19612AA1") ||
+        strstr(w527_board_cmdline,"board_id=S19612BA1") ||
+        strstr(w527_board_cmdline,"board_id=S19612CA1") ||
+        strstr(w527_board_cmdline,"board_id=S19612DA1") ||
+        strstr(w527_board_cmdline,"board_id=S19612EA1") ||
+        strstr(w527_board_cmdline,"board_id=S19612FA1") ||
+        strstr(w527_board_cmdline,"board_id=S19612KA1") ||
+        strstr(w527_board_cmdline,"board_id=S19612LA1")) {
         pr_info("%s, chip id of marlin3 lite is %d, open %s\n",
             __func__, wcn_get_chip_type(), SYSTEM_WIFI_612CE_CONFIG_FILE);
         return wifi_nvm_parse(SYSTEM_WIFI_612CE_CONFIG_FILE, (void *)p);
-    } else if (strstr(saved_command_line,"board_id=S19612GA1") ||
-        strstr(saved_command_line,"board_id=S19612HA1")) {
+    } else if (strstr(w527_board_cmdline,"board_id=S19612GA1") ||
+        strstr(w527_board_cmdline,"board_id=S19612HA1")) {
 
         pr_info("%s, chip id of marlin3 lite is %d, open %s\n",
             __func__, wcn_get_chip_type(), SYSTEM_WIFI_612CONFIG_FILE);
@@ -512,16 +515,16 @@ int get_wifi_config_param(struct wifi_conf_t *p)
 		return wifi_nvm_parse(SYSTEM_WIFI_AB_CONFIG_FILE, (void *)p);
 	else if (chip_id == MARLIN_AC_CHIPID)
 		return wifi_nvm_parse(SYSTEM_WIFI_AC_CONFIG_FILE, (void *)p);
-        if(strstr(saved_command_line,"board_id=S19612AA1") ||
-            strstr(saved_command_line,"board_id=S19612BA1") ||
-            strstr(saved_command_line,"board_id=S19612CA1") ||
-            strstr(saved_command_line,"board_id=S19612DA1") ||
-            strstr(saved_command_line,"board_id=S19612EA1") ||
-            strstr(saved_command_line,"board_id=S19612FA1")){
+        if(strstr(w527_board_cmdline,"board_id=S19612AA1") ||
+            strstr(w527_board_cmdline,"board_id=S19612BA1") ||
+            strstr(w527_board_cmdline,"board_id=S19612CA1") ||
+            strstr(w527_board_cmdline,"board_id=S19612DA1") ||
+            strstr(w527_board_cmdline,"board_id=S19612EA1") ||
+            strstr(w527_board_cmdline,"board_id=S19612FA1")){
             return wifi_nvm_parse(SYSTEM_WIFI_612CE_CONFIG_FILE, (void *)p);
-        } else if(strstr(saved_command_line,"board_id=S19612GA1") ||
-            strstr(saved_command_line,"board_id=S19612HA1") ||
-            strstr(saved_command_line,"board_id=S19612KA1")) {
+        } else if(strstr(w527_board_cmdline,"board_id=S19612GA1") ||
+            strstr(w527_board_cmdline,"board_id=S19612HA1") ||
+            strstr(w527_board_cmdline,"board_id=S19612KA1")) {
             return wifi_nvm_parse(SYSTEM_WIFI_612CONFIG_FILE, (void *)p);
         }else {
             return wifi_nvm_parse(SYSTEM_WIFI_CONFIG_FILE, (void *)p);

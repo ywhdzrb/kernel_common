@@ -1272,6 +1272,22 @@ static struct snd_soc_dai_driver sprd_fe_dais[] = {
 			.rate_min = 8000,
 			.rate_max = 192000,
 		},
+		/*
+		 * W527: 原厂 FDT 的 FE_TEST_CODEC link 引用 FE DAI #18
+		 * （VOICE_PCM_P）并声明 dpcm-capture=1；4.14 不校验 CPU DAI
+		 * 能力所以能过，5.10 soc_new_pcm 会因 capture 无效返回 -EINVAL
+		 * 导致整张卡注册失败。补上 capture 能力（不接平台路由）。
+		 */
+		.capture = {
+			.stream_name = "FE_DAI_VOICE_PCM_C",
+			.rates = SNDRV_PCM_RATE_CONTINUOUS,
+			.formats = (SNDRV_PCM_FMTBIT_S16_LE |
+						SNDRV_PCM_FMTBIT_S24_LE),
+			.channels_min = 1,
+			.channels_max = 2,
+			.rate_min = 8000,
+			.rate_max = 192000,
+		},
 		.ops = &sprd_fe_dai_ops,
 	},
 

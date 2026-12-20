@@ -3963,6 +3963,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_ROAMING,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_roaming_enable,
@@ -3972,6 +3973,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_NAN,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_nan_enable,
@@ -3981,6 +3983,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SET_LLSTAT
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_set_llstat_handler
@@ -3990,6 +3993,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_GET_LLSTAT
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_get_llstat_handler
@@ -3999,6 +4003,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_CLR_LLSTAT
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_clr_llstat_handler
@@ -4008,6 +4013,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GSCAN_START,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_gscan_start,
@@ -4017,6 +4023,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GSCAN_STOP,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_gscan_stop,
@@ -4026,6 +4033,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GSCAN_GET_CHANNEL,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_get_channel_list,
@@ -4035,6 +4043,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GSCAN_GET_CAPABILITIES,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_get_gscan_capabilities,
@@ -4044,6 +4053,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GSCAN_GET_CACHED_RESULTS,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_get_cached_gscan_results,
@@ -4053,6 +4063,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GSCAN_SET_BSSID_HOTLIST,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_set_bssid_hotlist,
@@ -4062,6 +4073,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GSCAN_RESET_BSSID_HOTLIST,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_reset_bssid_hotlist,
@@ -4071,6 +4083,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GSCAN_SET_SIGNIFICANT_CHANGE,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_set_significant_change,
@@ -4080,6 +4093,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		.vendor_id = OUI_SPREAD,
 		.subcmd = SPRDWL_VENDOR_SUBCMD_GSCAN_RESET_SIGNIFICANT_CHANGE,
 	    },
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_reset_significant_change,
@@ -4089,6 +4103,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GET_SUPPORT_FEATURE,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_get_support_feature,
@@ -4098,6 +4113,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_SET_MAC_OUI,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_set_mac_oui,
@@ -4107,6 +4123,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 			.vendor_id = OUI_SPREAD,
 			.subcmd = SPRDWL_VENDOR_SUBCMD_GET_CONCURRENCY_MATRIX,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_get_concurrency_matrix,
@@ -4116,6 +4133,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GET_FEATURE,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_get_feature,
@@ -4125,6 +4143,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GET_WIFI_INFO,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_get_driver_info,
@@ -4134,6 +4153,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_START_LOGGING,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_start_logging,
@@ -4143,6 +4163,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_WIFI_LOGGER_MEMORY_DUMP,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_memory_dump,
@@ -4152,6 +4173,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_ROAM,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_set_roam_params,
@@ -4161,6 +4183,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GSCAN_SET_SSID_HOTLIST,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_set_ssid_hotlist,
@@ -4170,6 +4193,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GSCAN_RESET_SSID_HOTLIST,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_reset_ssid_hotlist,
@@ -4179,6 +4203,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_PNO_SET_LIST,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_set_epno_list,
@@ -4188,6 +4213,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_PNO_SET_PASSPOINT_LIST,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_set_passpoint_list,
@@ -4197,6 +4223,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 			.vendor_id = OUI_SPREAD,
 			.subcmd = SPRDWL_VENDOR_SUBCMD_PNO_RESET_PASSPOINT_LIST,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_reset_passpoint_list,
@@ -4206,6 +4233,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GET_LOGGER_FEATURE_SET,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_get_logger_feature,
@@ -4215,6 +4243,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GET_RING_DATA,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_get_ring_data,
@@ -4224,6 +4253,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 			.vendor_id = OUI_SPREAD,
 			.subcmd = SPRDWL_VENDOR_SUBCMD_OFFLOADED_PACKETS,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_RUNNING,
 		.doit = sprdwl_set_offload_packet,
@@ -4233,6 +4263,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_MONITOR_RSSI,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_monitor_rssi,
@@ -4242,6 +4273,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_ENABLE_ND_OFFLOAD,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_enable_nd_offload,
@@ -4251,6 +4283,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_GET_WAKE_REASON_STATS,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_get_wake_state,
@@ -4260,6 +4293,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_SET_SAR_LIMITS,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			 WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_set_sar_limits,
@@ -4271,6 +4305,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRDWL_VENDOR_SUBCMD_NAN
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_NETDEV,
 		.doit = sprdwl_vendor_nan_cmds
@@ -4282,6 +4317,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRD_NL80211_VENDOR_SUBCMD_LOC_GET_CAPA
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_RUNNING,
 		.doit = sprdwl_ftm_get_capabilities
@@ -4291,6 +4327,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRD_NL80211_VENDOR_SUBCMD_FTM_START_SESSION
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_RUNNING,
 		.doit = sprdwl_ftm_start_session
@@ -4300,6 +4337,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRD_NL80211_VENDOR_SUBCMD_FTM_ABORT_SESSION
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_RUNNING,
 		.doit = sprdwl_ftm_abort_session
@@ -4309,6 +4347,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRD_NL80211_VENDOR_SUBCMD_FTM_CFG_RESPONDER
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_RUNNING,
 		.doit = sprdwl_ftm_configure_responder
@@ -4319,6 +4358,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 		    .vendor_id = OUI_SPREAD,
 		    .subcmd = SPRD_NL80211_VENDOR_SUBCMD_GET_AKM_SUITE,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_RUNNING,
 		.doit = sprdwl_vendor_get_akm_suite,
@@ -4328,6 +4368,7 @@ const struct wiphy_vendor_command sprdwl_vendor_cmd[] = {
 			.vendor_id = OUI_SPREAD,
 			.subcmd = SPRD_NL80211_VENDOR_SUBCMD_SET_SAE_PASSWORD,
 		},
+		.policy = VENDOR_CMD_RAW_DATA,
 		.flags = WIPHY_VENDOR_CMD_NEED_WDEV |
 			WIPHY_VENDOR_CMD_NEED_RUNNING,
 		.doit = sprdwl_vendor_set_sae_password,

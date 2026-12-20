@@ -16,4 +16,4 @@ ccflags-y += -DSPLIT_STACK
 ccflags-y +=
 
 obj-$(CONFIG_WCN_WLAN) += sprdwl_ng.o
-sprdwl_ng-y := $(patsubst $(src)/%.c,%.o,$(shell find $(src) -name "*.c"))
+sprdwl_ng-y := $(patsubst $(src)/%.c,%.o,$(shell find $(src) -name "*.c" ! -name "*.mod.c"))

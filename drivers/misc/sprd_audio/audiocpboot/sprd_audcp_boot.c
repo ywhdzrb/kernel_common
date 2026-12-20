@@ -136,6 +136,24 @@ static ssize_t ldinfo_show(struct device *dev, struct device_attribute *attr,
 	return count;
 }
 
+/* W527: UEFI 启动链不加载 AGDSP，启动前需先唤醒 AGCP 并打开 audcp 时钟门控 */
+extern int agdsp_access_enable(void);
+
+/*
+ * 打开 AP 访问 AGCP 内部寄存器的开关并唤醒 AGCP。
+ * 注意：不能直接写 audcp_apb/ahb 的时钟门控寄存器（0x3350d000/0x335e0000），
+ * 在 AP_ACCESS_ENA 尚未生效/AGCP 未唤醒时访问会挂死总线（实测两次）。
+ * U-Boot 的 modem_entry() 也只做唤醒 + 复位释放，不碰这两个时钟寄存器。
+ */
+static int w527_agcp_wakeup(void)
+{
+	int ret = agdsp_access_enable();
+
+	if (ret)
+		pr_warn("audcp boot: AGCP wakeup failed (%d)\n", ret);
+	return ret;
+}
+
 static ssize_t start_store(struct device *dev, struct device_attribute *attr,
 			   const char *buf, size_t count)
 {
@@ -151,6 +169,9 @@ static ssize_t start_store(struct device *dev, struct device_attribute *attr,
 	reg = pdata->ctrl_reg;
 	mask = pdata->ctrl_mask;
 
+	/* AGCP 未上电时不继续写复位寄存器，把错误返回给用户态重试 */
+	if (w527_agcp_wakeup())
+		return -EBUSY;
 	sprd_audcp_memset_communication_area(pdata);
 	/* reset sel to audio cp */
 	index = AUDCPBOOT_CTRL_RESET_SEL;

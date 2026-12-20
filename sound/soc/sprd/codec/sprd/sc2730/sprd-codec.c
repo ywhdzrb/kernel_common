@@ -2642,6 +2642,18 @@ static const struct snd_soc_dapm_widget sprd_codec_dapm_widgets[] = {
 		SPRD_CODEC_ANA_MIXER_ORDER,
 		SND_SOC_NOPM, 0, 0, digital_loop_event,
 		SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_POST_PMD),
+	/*
+	 * W527: routes 表引用了 ADC1-DAC Adie/Digital Loop post，但原驱动只
+	 * 定义了 ADC-DAC 的 post widget；5.10 ASoC 对缺失 widget 的 route 直接
+	 * 返回 -ENODEV 导致 card 实例化失败（no sink widget found）。补上两个
+	 * 纯连接用 PGA widget（硬件开关仍由 ADC1-DAC ... Loop switch 控制）。
+	 */
+	SND_SOC_DAPM_PGA_S("ADC1-DAC Adie Loop post",
+		SPRD_CODEC_ANA_MIXER_ORDER,
+		SND_SOC_NOPM, 0, 0, NULL, 0),
+	SND_SOC_DAPM_PGA_S("ADC1-DAC Digital Loop post",
+		SPRD_CODEC_ANA_MIXER_ORDER,
+		SND_SOC_NOPM, 0, 0, NULL, 0),
 
 	/* for HP power up switch*/
 	SND_SOC_DAPM_SWITCH("DA mode", SND_SOC_NOPM, 0, 1, &da_mode_switch),

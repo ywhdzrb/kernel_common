@@ -310,6 +310,33 @@ static void sprd_dma_unset_uid(struct sprd_dma_chn *schan)
 	}
 }
 
+/*
+ * W527: 4.14 版驱动在启动/停止通道时会使能/清除 GLB_REQ_PEND0/1_EN 里的
+ * 对应 request 位，5.10 baseline 漏掉了这一步。不使能时 UID 请求一直挂起
+ * 不搬运、中断也不上报（REQSTS 挂起/INT_MSK=0）。
+ */
+static void sprd_dma_set_pending(struct sprd_dma_chn *schan, bool enable)
+{
+	struct sprd_dma_dev *sdev = to_sprd_dma_dev(&schan->vc.chan);
+	u32 reg, val, req_id;
+
+	if (schan->dev_id == SPRD_DMA_SOFTWARE_UID)
+		return;
+
+	/* 硬件 request id 从 0 开始计数 */
+	req_id = schan->dev_id - 1;
+
+	if (req_id < 32) {
+		reg = SPRD_DMA_GLB_REQ_PEND0_EN;
+		val = BIT(req_id);
+	} else {
+		reg = SPRD_DMA_GLB_REQ_PEND1_EN;
+		val = BIT(req_id - 32);
+	}
+
+	sprd_dma_glb_update(sdev, reg, val, enable ? val : 0);
+}
+
 static void sprd_dma_clear_int(struct sprd_dma_chn *schan)
 {
 	sprd_dma_chn_update(schan, SPRD_DMA_CHN_INTC,
@@ -519,6 +546,7 @@ static void sprd_dma_start(struct sprd_dma_chn *schan)
 	 */
 	sprd_dma_set_chn_config(schan, schan->cur_desc);
 	sprd_dma_set_uid(schan);
+	sprd_dma_set_pending(schan, true);
 	sprd_dma_enable_chn(schan);
 
 	if (schan->dev_id == SPRD_DMA_SOFTWARE_UID &&
@@ -530,6 +558,7 @@ static void sprd_dma_start(struct sprd_dma_chn *schan)
 static void sprd_dma_stop(struct sprd_dma_chn *schan)
 {
 	sprd_dma_stop_and_disable(schan);
+	sprd_dma_set_pending(schan, false);
 	sprd_dma_unset_uid(schan);
 	sprd_dma_clear_int(schan);
 	schan->cur_desc = NULL;
@@ -558,7 +587,6 @@ static irqreturn_t dma_irq_handle(int irq, void *dev_id)
 	enum sprd_dma_int_type int_type;
 	bool trans_done = false, cyclic = false;
 	u32 i;
-
 	while (irq_status) {
 		i = __ffs(irq_status);
 		irq_status &= (irq_status - 1);
