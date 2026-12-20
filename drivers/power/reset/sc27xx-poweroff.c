@@ -11,6 +11,8 @@
 #include <linux/platform_device.h>
 #include <linux/pm.h>
 #include <linux/regmap.h>
+#include <linux/reboot.h>
+#include <linux/rtc.h>
 #include <linux/syscore_ops.h>
 
 #define SC2721_PWR_PD_HW	0xc20
@@ -78,6 +80,50 @@ static const struct sc27xx_poweroff_data sc2731_data = {
 	.sc27xx_ldo_xtl_en = SC2731_LDO_XTL_EN,
 };
 
+/*
+ * W527: reboot 时用 PMIC poweroff + RTC normal alarm 上电实现真正的冷启动，
+ * 避免 PMIC watchdog warm reset 后 MUSB/PHY 等硬件残留导致启动异常。
+ * reboot notifier 在 kernel_restart_prepare 阶段（设备 shutdown 之前、可睡眠）
+ * 设置 5 秒后的 RTC normal alarm；machine_restart 检测到 armed 后调用 pm_power_off。
+ */
+extern int sprd_rtc_set_poweron_alarm(int delta_secs);
+static bool sc27xx_alarm_armed;
+
+bool sc27xx_poweroff_alarm_armed(void)
+{
+	return sc27xx_alarm_armed;
+}
+EXPORT_SYMBOL_GPL(sc27xx_poweroff_alarm_armed);
+
+static int sc27xx_poweroff_reboot_notify(struct notifier_block *nb,
+					 unsigned long action, void *data)
+{
+	int ret;
+
+	if (action != SYS_RESTART)
+		return NOTIFY_DONE;
+
+	/* 设置 5 秒后的 RTC normal alarm（可从 power down 上电） */
+	ret = sprd_rtc_set_poweron_alarm(5);
+	pr_emerg("W527RBT: rtc alarm rc=%d\n", ret);
+	if (ret == 0) {
+		sc27xx_alarm_armed = true;
+		/*
+		 * 直接在 reboot notifier（device_shutdown 之前，SPI/regmap 状态完好）
+		 * 完成 PMIC 断电，随后由 RTC alarm 重新上电完成冷启动。
+		 * 若断电写失败返回，后续 machine_restart 仍会再试并最终回退 WDT。
+		 */
+		pr_emerg("W527RBT: PMIC poweroff for cold reboot\n");
+		sc27xx_poweroff_do_poweroff();
+		pr_emerg("W527RBT: poweroff returned\n");
+	}
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block sc27xx_poweroff_reboot_nb = {
+	.notifier_call = sc27xx_poweroff_reboot_notify,
+};
+
 static int sc27xx_poweroff_probe(struct platform_device *pdev)
 {
 	pdata = of_device_get_match_data(&pdev->dev);
@@ -95,6 +141,7 @@ static int sc27xx_poweroff_probe(struct platform_device *pdev)
 
 	pm_power_off = sc27xx_poweroff_do_poweroff;
 	register_syscore_ops(&poweroff_syscore_ops);
+	register_reboot_notifier(&sc27xx_poweroff_reboot_nb);
 	return 0;
 }
 

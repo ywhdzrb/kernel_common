@@ -109,6 +109,9 @@ struct sprd_rtc {
 	bool			valid;
 };
 
+/* W527: 供 sc27xx-poweroff 的 reboot notifier 设置关机闹钟（normal alarm） */
+static struct sprd_rtc *sprd_rtc_poweron;
+
 /*
  * The Spreadtrum RTC controller has 3 groups registers, including time, normal
  * alarm and auxiliary alarm. The time group registers are used to set RTC time,
@@ -658,8 +661,49 @@ static int sprd_rtc_probe(struct platform_device *pdev)
 		return ret;
 	}
 
+	sprd_rtc_poweron = rtc;
 	return 0;
 }
+
+/*
+ * W527: 设置 normal alarm（不是 aux alarm）。只有 normal alarm 事件能在
+ * PMIC power down（关机断电）后重新上电开机；sprd_rtc_set_alarm() 在
+ * aie_timer 未启用时会走 aux alarm，只能从 deep sleep 唤醒，不适合冷重启。
+ * secs 为 RTC 绝对秒数（与 SPRD_RTC_ALARM 寄存器一致）。
+ */
+int sprd_rtc_set_poweron_alarm(int delta_secs)
+{
+	struct sprd_rtc *rtc = sprd_rtc_poweron;
+	time64_t now, secs;
+	int ret;
+
+	if (!rtc || !rtc->regmap)
+		return -ENODEV;
+
+	/* 直接读硬件 TIME 计数器，不依赖 rtc->valid / rtc_class_open */
+	ret = sprd_rtc_get_secs(rtc, SPRD_RTC_TIME, &now);
+	if (ret)
+		return ret;
+	secs = now + delta_secs;
+
+	ret = regmap_write(rtc->regmap, rtc->base + SPRD_RTC_INT_CLR,
+			   SPRD_RTC_ALARM_EN);
+	if (ret)
+		return ret;
+
+	ret = sprd_rtc_set_secs(rtc, SPRD_RTC_ALARM, secs);
+	if (ret)
+		return ret;
+
+	ret = regmap_update_bits(rtc->regmap, rtc->base + SPRD_RTC_INT_EN,
+				 SPRD_RTC_ALARM_EN, SPRD_RTC_ALARM_EN);
+	if (ret)
+		return ret;
+
+	/* 解锁 alarm 并写入 SPRD_RTC_POWEROFF_ALM_FLAG（掉电保持区） */
+	return sprd_rtc_lock_alarm(rtc, false);
+}
+EXPORT_SYMBOL_GPL(sprd_rtc_set_poweron_alarm);
 
 static const struct of_device_id sprd_rtc_of_match[] = {
 	{ .compatible = "sprd,sc2731-rtc", },

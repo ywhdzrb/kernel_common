@@ -184,8 +184,21 @@ void machine_power_off(void)
  * executing pre-reset code, and using RAM that the primary CPU's code wishes
  * to use. Implementing such co-ordination would be essentially impossible.
  */
+extern bool sc27xx_poweroff_alarm_armed(void);
+
 void machine_restart(char *cmd)
 {
+	/*
+	 * W527: reboot notifier 已设好 RTC normal alarm（+5s）时，优先通过
+	 * sc27xx PMIC 断电（pm_power_off）再让 RTC alarm 重新上电，实现真冷启动；
+	 * 避免 PMIC watchdog warm reset 后 MUSB/PHY 等硬件残留导致启动异常。
+	 * 若未设 alarm（如 sysrq 紧急重启）或断电失败，则回退下面的原有路径。
+	 */
+	if (pm_power_off && sc27xx_poweroff_alarm_armed()) {
+		pr_info("W527: poweroff for cold reboot (RTC alarm wakeup)\n");
+		pm_power_off();
+	}
+
 	/* Disable interrupts first */
 	local_irq_disable();
 	smp_send_stop();
