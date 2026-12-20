@@ -17,6 +17,7 @@
 #include <drm/drm_gem_cma_helper.h>
 #include <drm/drm_gem_framebuffer_helper.h>
 #include <linux/component.h>
+#include <linux/moduleparam.h>
 #include <linux/mutex.h>
 #include <linux/of_graph.h>
 #include <linux/of_platform.h>
@@ -643,7 +644,29 @@ static struct platform_driver sprd_drm_driver = {
 	},
 };
 
-module_platform_driver(sprd_drm_driver);
+/*
+ * W527: 默认不注册 master 驱动，避免开机阶段直接初始化真实面板导致卡死；
+ * 系统启动后写 /sys/module/sprd_drm/parameters/bringup=1 触发注册与 probe。
+ */
+static int w527_drm_bringup;
+
+static int w527_drm_bringup_set(const char *val, const struct kernel_param *kp)
+{
+	int ret = param_set_int(val, kp);
+
+	if (ret)
+		return ret;
+	if (!w527_drm_bringup)
+		return 0;
+	pr_info("sprd-drm: bring up display subsystem\n");
+	return platform_driver_register(&sprd_drm_driver);
+}
+
+static const struct kernel_param_ops w527_drm_bringup_ops = {
+	.set = w527_drm_bringup_set,
+	.get = param_get_int,
+};
+module_param_cb(bringup, &w527_drm_bringup_ops, &w527_drm_bringup, 0644);
 
 MODULE_AUTHOR("Leon He <leon.he@unisoc.com>");
 MODULE_DESCRIPTION("SPRD DRM KMS Master Driver");

@@ -206,7 +206,8 @@ static int sprd_dsi_find_panel(struct sprd_dsi *dsi)
 	lcds_node = of_find_node_by_path("/lcds");
 	for_each_child_of_node(lcds_node, child) {
 		panel = of_drm_find_panel(child);
-		if (panel) {
+		/* 5.10 找不到时返回 ERR_PTR(-EPROBE_DEFER)，不是 NULL */
+		if (!IS_ERR(panel)) {
 			dsi->panel = panel;
 			return 0;
 		}
@@ -218,7 +219,8 @@ static int sprd_dsi_find_panel(struct sprd_dsi *dsi)
 	 */
 	for_each_child_of_node(dev->of_node, child) {
 		panel = of_drm_find_panel(child);
-		if (panel) {
+		/* 5.10 找不到时返回 ERR_PTR(-EPROBE_DEFER)，不是 NULL */
+		if (!IS_ERR(panel)) {
 			dsi->panel = panel;
 			return 0;
 		}
