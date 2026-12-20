@@ -595,8 +595,11 @@ static void sprd_crtc_atomic_enable(struct drm_crtc *crtc,
 
 	DRM_INFO("%s()\n", __func__);
 
-	/* turn on mcu power */
-	sprd_mcu_poweron_cammot();
+	/*
+	 * W527: 原代码在此调用 sprd_mcu_poweron_cammot() 给相机马达供电，
+	 * 显示不需要该电源且 devm_regulator_get() 失败会返回 ERR_PTR 导致
+	 * regulator_set_voltage() 崩溃，这里不再调用。
+	 */
 
 	/*
 	 * add if condition to avoid resume dpu for SR feature.
@@ -648,8 +651,7 @@ static void sprd_crtc_atomic_disable(struct drm_crtc *crtc,
 
 	DRM_INFO("%s()\n", __func__);
 
-	/* turn off mcu power */
-	sprd_mcu_poweroff_cammot();	
+	/* W527: 不再调用 sprd_mcu_poweroff_cammot()，原因同上 */
 
 	/* add if condition to avoid suspend dpu for SR feature */
 	if (crtc->state->mode_changed && !crtc->state->active_changed)

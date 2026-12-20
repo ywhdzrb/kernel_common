@@ -113,6 +113,14 @@ int sprd_sensor_set_voltage(int sensor_id, unsigned int val, int type)
 			sprd_sensor_supply_names[type]);
 	}
 	p_regulator = p_dev->regulator_supply[type];
+	if (IS_ERR(p_regulator)) {
+		ret = PTR_ERR(p_regulator);
+		p_dev->regulator_supply[type] = NULL;
+		printk("sprd_mcu regulator %d get failed %d sensor_id%d\n",
+		       type, ret, sensor_id);
+		mutex_unlock(&p_dev->set_voltage_lock);
+		return ret;
+	}
 	if (p_regulator == NULL) {
 		printk("sped_mcu regulator %d invalid sensor_id%d\n", type, sensor_id);
 		mutex_unlock(&p_dev->set_voltage_lock);
