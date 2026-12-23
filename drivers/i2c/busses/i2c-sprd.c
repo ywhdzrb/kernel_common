@@ -89,6 +89,8 @@ struct sprd_i2c {
 	u32 count;
 	int irq;
 	int err;
+	bool is_suspended;
+	bool xfer_active;
 };
 
 static void sprd_i2c_set_count(struct sprd_i2c *i2c_dev, u32 count)
@@ -278,8 +280,12 @@ static int sprd_i2c_handle_msg(struct i2c_adapter *i2c_adap,
 
 	time_left = wait_for_completion_timeout(&i2c_dev->complete,
 				msecs_to_jiffies(I2C_XFER_TIMEOUT));
-	if (!time_left)
+	if (!time_left) {
+		/* 清掉残留的中断状态与 START，避免超时后中断一直挂起 */
+		sprd_i2c_clear_start(i2c_dev);
+		sprd_i2c_clear_irq(i2c_dev);
 		return -ETIMEDOUT;
+	}
 
 	return i2c_dev->err;
 }
@@ -294,6 +300,7 @@ static int sprd_i2c_master_xfer(struct i2c_adapter *i2c_adap,
 	if (ret < 0)
 		return ret;
 
+	WRITE_ONCE(i2c_dev->xfer_active, true);
 	for (im = 0; im < num - 1; im++) {
 		ret = sprd_i2c_handle_msg(i2c_adap, &msgs[im], 0);
 		if (ret)
@@ -303,6 +310,8 @@ static int sprd_i2c_master_xfer(struct i2c_adapter *i2c_adap,
 	ret = sprd_i2c_handle_msg(i2c_adap, &msgs[im++], 1);
 
 err_msg:
+	WRITE_ONCE(i2c_dev->msg, NULL);
+	WRITE_ONCE(i2c_dev->xfer_active, false);
 	pm_runtime_mark_last_busy(i2c_dev->dev);
 	pm_runtime_put_autosuspend(i2c_dev->dev);
 
@@ -369,9 +378,23 @@ static void sprd_i2c_enable(struct sprd_i2c *i2c_dev)
 static irqreturn_t sprd_i2c_isr_thread(int irq, void *dev_id)
 {
 	struct sprd_i2c *i2c_dev = dev_id;
-	struct i2c_msg *msg = i2c_dev->msg;
-	bool ack = !(readl(i2c_dev->base + I2C_STATUS) & I2C_RX_ACK);
+	struct i2c_msg *msg;
+	u32 status;
+	bool ack;
 	u32 i2c_tran;
+
+	if (READ_ONCE(i2c_dev->is_suspended) ||
+	    !READ_ONCE(i2c_dev->xfer_active))
+		return IRQ_NONE;
+
+	msg = READ_ONCE(i2c_dev->msg);
+	if (!msg)
+		return IRQ_NONE;
+
+	status = readl(i2c_dev->base + I2C_STATUS);
+	if (!(status & I2C_INT))
+		return IRQ_NONE;
+	ack = !(status & I2C_RX_ACK);
 
 	if (msg->flags & I2C_M_RD)
 		i2c_tran = i2c_dev->count >= I2C_FIFO_FULL_THLD;
@@ -413,9 +436,28 @@ static irqreturn_t sprd_i2c_isr_thread(int irq, void *dev_id)
 static irqreturn_t sprd_i2c_isr(int irq, void *dev_id)
 {
 	struct sprd_i2c *i2c_dev = dev_id;
-	struct i2c_msg *msg = i2c_dev->msg;
-	bool ack = !(readl(i2c_dev->base + I2C_STATUS) & I2C_RX_ACK);
+	struct i2c_msg *msg;
+	u32 status;
+	bool ack;
 	u32 i2c_tran;
+
+	/*
+	 * runtime suspend 会关闭控制器时钟：此时访问寄存器会触发
+	 * synchronous external abort。空闲期间的中断（含共享中断/spurious）
+	 * 必须在碰任何寄存器之前直接丢弃。
+	 */
+	if (READ_ONCE(i2c_dev->is_suspended) ||
+	    !READ_ONCE(i2c_dev->xfer_active))
+		return IRQ_NONE;
+
+	msg = READ_ONCE(i2c_dev->msg);
+	if (!msg)
+		return IRQ_NONE;
+
+	status = readl(i2c_dev->base + I2C_STATUS);
+	if (!(status & I2C_INT))
+		return IRQ_NONE;
+	ack = !(status & I2C_RX_ACK);
 
 	if (msg->flags & I2C_M_RD)
 		i2c_tran = i2c_dev->count >= I2C_FIFO_FULL_THLD;
@@ -610,6 +652,14 @@ static int __maybe_unused sprd_i2c_resume_noirq(struct device *dev)
 static int __maybe_unused sprd_i2c_runtime_suspend(struct device *dev)
 {
 	struct sprd_i2c *i2c_dev = dev_get_drvdata(dev);
+	u32 ctl;
+
+	/* 先标记 suspend，ISR 之后不再访问寄存器 */
+	WRITE_ONCE(i2c_dev->is_suspended, true);
+
+	/* 关闭控制器与中断使能，避免关时钟后仍有 pending 中断 */
+	ctl = readl(i2c_dev->base + I2C_CTL);
+	writel(ctl & ~(I2C_INT_EN | I2C_EN), i2c_dev->base + I2C_CTL);
 
 	clk_disable_unprepare(i2c_dev->clk);
 
@@ -626,6 +676,7 @@ static int __maybe_unused sprd_i2c_runtime_resume(struct device *dev)
 		return ret;
 
 	sprd_i2c_enable(i2c_dev);
+	WRITE_ONCE(i2c_dev->is_suspended, false);
 
 	return 0;
 }

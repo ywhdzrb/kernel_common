@@ -1017,6 +1017,14 @@ config I2C_SPRD
 	  If you say yes to this option, support will be included for the
 	  Spreadtrum I2C interface.
 
+config I2C_SPRD_HW
+	tristate "SPRD I2C Driver (New I2C IP r9p0 support hw channel mode)"
+	depends on I2C=y && (ARCH_SPRD || COMPILE_TEST)
+	help
+	  Support for the Spreadtrum I2C controller. This driver only
+	  supports I2C IP version after R9P0 (hardware channel mode).
+	  If built as a module, it will be called i2c-sprd-hw.
+
 config I2C_ST
 	tristate "STMicroelectronics SSC I2C support"
 	depends on ARCH_STI || COMPILE_TEST

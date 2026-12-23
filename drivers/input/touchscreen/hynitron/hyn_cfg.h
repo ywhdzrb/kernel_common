@@ -22,7 +22,7 @@
 #define HYN_GKI_VER           (0) //GKI version need enable
 #define HYN_APK_DEBUG_EN      (1)
 
-#define HYN_GESTURE_EN        (0) //gesture
+#define HYN_GESTURE_EN        (1) //gesture（原厂量产内核开启了手势/压掌 KEY_F11 上报）
 
 #define HYN_PROX_TYEP         (0) //0:disable 1:default 2:mtk_sensor 3:mtk_alps 4:Spread misc
 

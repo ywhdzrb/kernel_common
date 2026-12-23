@@ -1,7 +1,7 @@
 #include "hyn_core.h"
 #define HYN_DRIVER_NAME  "hyn_ts"
 
-static struct hyn_ts_data *hyn_data = NULL;
+struct hyn_ts_data *hyn_data = NULL;
 static const struct hyn_ts_fuc* hyn_fun = NULL;
 static const struct of_device_id hyn_of_match_table[] = {
     {.compatible = "hyn,66xx", .data = &cst66xx_fuc,},   /*suport 36xx 35xx 66xx 68xx 148E*/

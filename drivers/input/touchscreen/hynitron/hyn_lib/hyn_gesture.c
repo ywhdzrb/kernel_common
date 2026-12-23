@@ -66,6 +66,7 @@ int hyn_gesture_init(struct hyn_ts_data *ts_data)
     }
     
     ts_data->gesture_id = 0xFF;
+    ts_data->gesture_2click = 0;
     ts_data->gesture_is_enable = ENABLE;
 
     ret = sysfs_create_group(&ts_data->dev->kobj, &hyn_gesture_group);

@@ -738,6 +738,12 @@ config FAST_CHARGER_SC2730
 	  Say Y here to enable support for fast charging with SC2730
 	  PMIC chips.
 
+config CHARGER_FAN54015
+	tristate "Fairchild FAN54015 Charger"
+	depends on I2C || COMPILE_TEST
+	help
+	  Say Y to include support for Fairchild FAN54015 Battery Charger.
+
 config CHARGER_ETA6947
 	tristate "ETA6947 battery charger driver"
 	depends on I2C

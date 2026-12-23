@@ -715,7 +715,9 @@ static int cst92xx_report(void)
     }
 
     ges_state = i2c_buf[4]>>4;
-    if(ges_state){ //gesture
+    /* 原厂 cst92xx_report：仅手势模式开启(gesture_is_enable，dw-tp hyn_gesture_mode)时识别手势帧，
+     * 关闭时该帧按普通触摸解析。否则正常触摸数据会被误判为手势。 */
+    if(ges_state && hyn_92xxdata->gesture_is_enable){ //gesture
         if((i2c_buf[4]&0x80) == 0x80){ //palm
             hyn_92xxdata->gesture_id = IDX_F11;//IDX_Z;// palm 
         }

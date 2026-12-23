@@ -299,6 +299,7 @@ struct hyn_ts_data {
     u8 state_is_sunpend;
 
     u8 gesture_is_enable;
+    u8 gesture_2click;
     u8 gesture_id;
     const void *hyn_fuc_used;
 
@@ -390,5 +391,7 @@ extern const struct hyn_ts_fuc cst36xxes_fuc;
 
 extern const struct hyn_ts_fuc cst76xx_fuc;
 extern const struct hyn_ts_fuc cst840u_fuc;
+
+extern struct hyn_ts_data *hyn_data;
 
 #endif

@@ -4,39 +4,48 @@
  *
  * 原厂 dw_hyn_dev_init 反汇编：
  *   class "dw-tp"，device "device"，三个属性：
- *     hyn_gesture_mode   （rw，写 '1'/'0' 或 1/0，操作 hyn_ts_data->gesture_mode）
- *     hyn_gesture_2click （rw，同上，操作 gesture_2click）
+ *     hyn_gesture_mode   （rw，写 '1'/'0' 或 1/0，操作 hyn_ts_data->gesture_is_enable）
+ *     hyn_gesture_2click （rw，同上，操作 hyn_ts_data->gesture_2click）
  *     tpname             （ro，显示 "hyn_ts"）
  *
- * 原厂直接写 hyn 触摸驱动私有结构字段；这里用本模块全局变量保存，
- * 触摸驱动（hyn 新架构）可读取使用。
+ * 原厂直接写 hyn 触摸驱动私有结构字段；现在 hyn 驱动已导出全局 hyn_data，
+ * 直接写真实字段（此前只写本模块自己的变量，对驱动不生效）。
+ * hyn_gesture_mode 是压掌检测（palm → KEY_F11）的总开关：cst92xx_report
+ * 只在 gesture_is_enable 非 0 时把触摸帧里的 palm 标志转成 KEY_F11。
  */
 
 #include <linux/module.h>
 #include <linux/device.h>
 #include <linux/slab.h>
 
-static int dw_gesture_mode;
-static int dw_gesture_2click;
+#include "../touchscreen/hynitron/hyn_core.h"
 
 static ssize_t dw_show_hyn_gesture_mode(struct device *dev,
                                         struct device_attribute *attr, char *buf)
 {
-    return sprintf(buf, "%d\n", dw_gesture_mode);
+    struct hyn_ts_data *ts = hyn_data;
+
+    return sprintf(buf, "%d\n", ts ? (int)ts->gesture_is_enable : 0);
 }
 
 static ssize_t dw_store_hyn_gesture_mode(struct device *dev,
                                          struct device_attribute *attr,
                                          const char *buf, size_t count)
 {
+    struct hyn_ts_data *ts = hyn_data;
+    u8 v;
+
     if (buf[0] == '1' || buf[0] == 1)
-        dw_gesture_mode = 1;
+        v = 1;
     else if (buf[0] == '0' || buf[0] == 0)
-        dw_gesture_mode = 0;
+        v = 0;
     else
         return count;
 
-    dev_info(dev, "gesture_mode = %d\n", dw_gesture_mode);
+    if (ts) {
+        ts->gesture_is_enable = v;
+        dev_info(dev, "gesture_is_enable = %d\n", v);
+    }
     return count;
 }
 static DEVICE_ATTR(hyn_gesture_mode, 0664,
@@ -45,21 +54,29 @@ static DEVICE_ATTR(hyn_gesture_mode, 0664,
 static ssize_t dw_show_hyn_gesture_2click(struct device *dev,
                                           struct device_attribute *attr, char *buf)
 {
-    return sprintf(buf, "%d\n", dw_gesture_2click);
+    struct hyn_ts_data *ts = hyn_data;
+
+    return sprintf(buf, "%d\n", ts ? (int)ts->gesture_2click : 0);
 }
 
 static ssize_t dw_store_hyn_gesture_2click(struct device *dev,
                                            struct device_attribute *attr,
                                            const char *buf, size_t count)
 {
+    struct hyn_ts_data *ts = hyn_data;
+    u8 v;
+
     if (buf[0] == '1' || buf[0] == 1)
-        dw_gesture_2click = 1;
+        v = 1;
     else if (buf[0] == '0' || buf[0] == 0)
-        dw_gesture_2click = 0;
+        v = 0;
     else
         return count;
 
-    dev_info(dev, "gesture_2click = %d\n", dw_gesture_2click);
+    if (ts) {
+        ts->gesture_2click = v;
+        dev_info(dev, "gesture_2click = %d\n", v);
+    }
     return count;
 }
 static DEVICE_ATTR(hyn_gesture_2click, 0664,

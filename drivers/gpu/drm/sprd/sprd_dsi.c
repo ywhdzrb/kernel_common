@@ -74,7 +74,6 @@ static void sprd_dsi_encoder_enable(struct drm_encoder *encoder)
 {
 	struct sprd_dsi *dsi = encoder_to_dsi(encoder);
 	struct sprd_dpu *dpu = crtc_to_dpu(encoder->crtc);
-	static bool is_enabled = true;
 
 	DRM_INFO("%s()\n", __func__);
 
@@ -84,11 +83,6 @@ static void sprd_dsi_encoder_enable(struct drm_encoder *encoder)
 		return;
 
 	pm_runtime_get_sync(dsi->dev.parent);
-
-	if (is_enabled) {
-		is_enabled = false;
-		return;
-	}
 
 	sprd_dsi_resume(dsi);
 	sprd_dphy_resume(dsi->phy);
